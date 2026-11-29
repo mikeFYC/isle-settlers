@@ -127,7 +127,7 @@ MATERIAL_PALETTE = {
     "Mat_Cabin_Win_0": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.2),
     "Mat_Cabin_Win_1": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.2),
     "Mat_Cabin_Win_2": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.0),
-    # 09-hills & 16-fog bespoke workshop materials
+    # 09-hills .. 17-harbor bespoke workshop materials
     "Mat_Brick_Fired_Dark": ("#9c3c24", "#752916", 0.68, 0.00, "#000000", 0.0),
     "Mat_Brick_Terracotta_Warm": ("#de7043", "#ba532a", 0.66, 0.00, "#000000", 0.0),
     "Mat_Clay_Ochre": ("#db7d42", "#b85e28", 0.74, 0.00, "#000000", 0.0),
@@ -140,11 +140,89 @@ MATERIAL_PALETTE = {
     "Mat_Kiln_Ember_Wall": ("#cc440a", "#992804", 0.35, 0.00, "#ff4400", 2.4),
     "Mat_Kiln_Flame_Inner": ("#fff078", "#ffc424", 0.12, 0.00, "#ffba14", 9.5),
     "Mat_Kiln_Flame_Outer": ("#ff5514", "#d91800", 0.20, 0.00, "#ff3800", 4.8),
+    "Mat_Fields_GoldenEarth": ("#a67435", "#7d5320", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Wheat_RipeGold": ("#f8c946", "#dba01f", 0.46, 0.00, "#000000", 0.0),
+    "Mat_Wheat_Stalk": ("#e3b444", "#c48e24", 0.55, 0.00, "#000000", 0.0),
+    "Mat_Slate_Shingle": ("#525a66", "#3c434d", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Shingle_Warm": ("#6e6055", "#54483f", 0.62, 0.00, "#000000", 0.0),
+    "Mat_Glow_CandleCore": ("#ffe074", "#ffb028", 0.14, 0.00, "#ff7b08", 6.8),
+    "Mat_Forest_Moss": ("#2f692b", "#204d1d", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Moss_Bright": ("#4d8a35", "#366625", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Pine_Deep": ("#1c4a2a", "#12331c", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Pine_Mid": ("#296336", "#1d4a27", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Pine_Fresh": ("#3b8041", "#2a6330", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Log_Heartwood": ("#d9a86c", "#b88349", 0.62, 0.00, "#000000", 0.0),
+    "Mat_Log_RingDark": ("#8c5832", "#6e4324", 0.68, 0.00, "#000000", 0.0),
+    "Mat_River_Rock": ("#565c63", "#3e434a", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Stream_Water": ("#248294", "#165c69", 0.10, 0.05, "#000000", 0.0),
+    "Mat_Mushroom_Red": ("#cf2e25", "#a31e18", 0.42, 0.00, "#000000", 0.0),
+    "Mat_Mushroom_Gold": ("#dba032", "#b57d1e", 0.48, 0.00, "#000000", 0.0),
+    "Mat_Flame_Inner": ("#fff599", "#ffcb38", 0.08, 0.00, "#ffae00", 10.5),
+    "Mat_Fire_Ember": ("#8f2408", "#5c1202", 0.72, 0.00, "#ff2a00", 3.3),
+    "Mat_Meadow_Lush": ("#74b344", "#4b8429", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Grass_Tuft": ("#84c24e", "#56912e", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Cotswold_Stone": ("#c6b497", "#a49174", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Slate_Cottage": ("#4b5664", "#343d48", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Hay_Gold": ("#e3b548", "#b58325", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Flower_White": ("#fbf8f0", "#e6dfd0", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Flower_Yellow": ("#fad234", "#e0a414", 0.50, 0.00, "#000000", 0.0),
+    "Mat_Wool_Cream": ("#f9f5ea", "#e4dac7", 0.86, 0.00, "#000000", 0.0),
+    "Mat_Wool_Warm": ("#f0e6d2", "#d8c9b0", 0.87, 0.00, "#000000", 0.0),
+    "Mat_Sheep_Dark": ("#302926", "#201b19", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Sheep_Hoof": ("#1d1918", "#120f0f", 0.40, 0.00, "#000000", 0.0),
+    "Mat_Eye_Gloss": ("#121012", "#080708", 0.08, 0.00, "#000000", 0.0),
+    "Mat_Copper_Vane": ("#e09244", "#b56924", 0.24, 0.90, "#000000", 0.0),
+    "Mat_Trough_Water": ("#2ea2b8", "#1c7487", 0.08, 0.00, "#000000", 0.0),
+    "Mat_Water_Ripple": ("#caf5fc", "#86dce8", 0.10, 0.00, "#6fd0e2", 0.22),
+    "Mat_Lantern_Core": ("#ffca58", "#ff9924", 0.14, 0.00, "#ff6e0a", 4.8),
+    "Mat_Lantern_Flame": ("#fff480", "#ffc424", 0.10, 0.00, "#ffaa00", 6.2),
+    "Mat_Granite_Light": ("#85909e", "#697382", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Granite_Mid": ("#646f80", "#4b5463", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Slate_Dark": ("#404856", "#2b313c", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Alpine_Snow": ("#ebf2fc", "#cad9ed", 0.50, 0.00, "#000000", 0.0),
+    "Mat_Ice_Glaze": ("#cce8fc", "#9bcaf0", 0.18, 0.00, "#000000", 0.0),
+    "Mat_Tunnel_Abyss": ("#0c0f16", "#06080c", 0.96, 0.00, "#000000", 0.0),
+    "Mat_Crystal_Outer": ("#2978ff", "#1452cc", 0.14, 0.12, "#0a44d6", 0.65),
+    "Mat_Crystal_Core_0": ("#8cf5ff", "#42d4ff", 0.10, 0.00, "#1ec2ff", 4.9),
+    "Mat_Crystal_Core_1": ("#8cf5ff", "#42d4ff", 0.10, 0.00, "#1ec2ff", 3.0),
+    "Mat_Crystal_Core_2": ("#8cf5ff", "#42d4ff", 0.10, 0.00, "#1ec2ff", 5.5),
+    "Mat_Crystal_Core_Cart": ("#9af8ff", "#4cd8ff", 0.10, 0.00, "#28ccff", 3.2),
+    "Mat_Sand_Gold": ("#ebc075", "#ca9249", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Sand_Wet": ("#9c7440", "#7d5a2e", 0.42, 0.00, "#000000", 0.0),
+    "Mat_Sandstone_Block": ("#dba96c", "#ba8449", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Sandstone_Warm": ("#c88f52", "#a36d37", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Sandstone_Ruin": ("#e2be88", "#c0965c", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Desert_Mortar": ("#6e5338", "#543d27", 0.92, 0.00, "#000000", 0.0),
+    "Mat_Oasis_Deep": ("#10768a", "#0a5363", 0.12, 0.00, "#000000", 0.0),
+    "Mat_Oasis_Pool": ("#22d0e0", "#1398ad", 0.08, 0.00, "#0d788a", 0.30),
+    "Mat_Oasis_Ripple": ("#c4f9ff", "#7ee6f5", 0.08, 0.00, "#56dff2", 0.55),
+    "Mat_Palm_Frond": ("#4c9139", "#336e24", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Palm_Trunk": ("#6e492e", "#4f321d", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Cactus_Rib": ("#3b7d3e", "#285e2b", 0.56, 0.00, "#000000", 0.0),
+    "Mat_Date_Fruit": ("#9c4e1c", "#73340e", 0.38, 0.00, "#000000", 0.0),
+    "Mat_Tent_Cream": ("#f2e3c6", "#d9c49e", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Tent_Fabric": ("#d96230", "#b3431b", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Copper_Brazier": ("#cf7640", "#994e24", 0.28, 0.88, "#000000", 0.0),
+    "Mat_Fire_Inner": ("#fff066", "#ffc21f", 0.10, 0.00, "#ffb300", 6.6),
+    "Mat_Fire_Outer": ("#ff4814", "#d91c00", 0.22, 0.00, "#ff2a00", 2.9),
+    "Mat_Gold_Valley_Turf": ("#849648", "#607331", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Gold_Ore_Rich": ("#ffd438", "#e8a212", 0.16, 0.95, "#6b4200", 0.26),
+    "Mat_Gold_Border_Inlay": ("#f5bd33", "#d49517", 0.24, 0.92, "#4a2e00", 0.14),
+    "Mat_Gold_Glint": ("#ffed85", "#ffc629", 0.10, 0.85, "#ffa605", 1.8),
+    "Mat_Creek_Water": ("#1791a6", "#0e6778", 0.08, 0.10, "#074854", 0.06),
+    "Mat_Water_Foam": ("#f2fcff", "#c8eef8", 0.40, 0.00, "#b5ecff", 0.32),
+    "Mat_River_Pebble": ("#6f685f", "#4f4a43", 0.42, 0.00, "#000000", 0.0),
+    "Mat_Magnetite_Sand": ("#2c2b30", "#1c1b20", 0.36, 0.35, "#000000", 0.0),
+    "Mat_Slate_Canyon": ("#4c535e", "#343942", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Granite_Ochre": ("#96836b", "#75634e", 0.75, 0.00, "#000000", 0.0),
+    "Mat_Wood_Cedar": ("#a67246", "#845531", 0.60, 0.00, "#000000", 0.0),
+    "Mat_Wood_Oak_Dark": ("#5c3c25", "#422918", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Alpine_Pine": ("#2e5c38", "#1d3f25", 0.74, 0.00, "#000000", 0.0),
     "Mat_Beacon_Core": ("#fff59e", "#ffd24d", 0.12, 0.00, "#ffa014", 6.8),
     "Mat_Beacon_Ember": ("#b84814", "#802b06", 0.30, 0.00, "#ff5b00", 2.2),
     "Mat_Beacon_Halo": ("#ffc466", "#ff8c24", 0.18, 0.00, "#ff6608", 3.2),
     "Mat_Buoy_Bronze": ("#8f5930", "#663c1d", 0.38, 0.72, "#000000", 0.0),
-    "Mat_Compass_Brass": ("#998b76", "#786c5b", 0.52, 0.35, "#000000", 0.0),
+    "Mat_Compass_Brass": ("#d4a146", "#a87620", 0.28, 0.78, "#000000", 0.0),
     "Mat_Copper_Patina": ("#3f8c7e", "#2b665b", 0.52, 0.30, "#000000", 0.0),
     "Mat_Fog_Abyss": ("#143d59", "#0d2b40", 0.32, 0.00, "#000000", 0.0),
     "Mat_Fog_Cloud_Deep": ("#c2dbed", "#9fbdd8", 0.90, 0.00, "#000000", 0.0),
@@ -152,12 +230,17 @@ MATERIAL_PALETTE = {
     "Mat_Fog_Cloud_Mid": ("#ddebf7", "#c0d6ea", 0.90, 0.00, "#000000", 0.0),
     "Mat_Fog_Sea_Rich": ("#1d6180", "#144761", 0.32, 0.00, "#000000", 0.0),
     "Mat_Fog_Shall_Turq": ("#29859c", "#1d6578", 0.28, 0.00, "#000000", 0.0),
+    "Mat_Fog_Vortex_Ocean": ("#1f6c87", "#082236", 0.14, 0.00, "#000000", 0.0),
     "Mat_Hex_SeaStone": ("#4c6270", "#374954", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Hex_SeaStone_Alt": ("#3a4e5c", "#263640", 0.72, 0.00, "#000000", 0.0),
     "Mat_Reef_Basalt": ("#3c4852", "#2a333b", 0.78, 0.00, "#000000", 0.0),
     "Mat_Reef_Wet": ("#29353d", "#1c252b", 0.42, 0.00, "#000000", 0.0),
-    "Mat_Rune_Aqua": ("#7ef4ff", "#45d1eb", 0.20, 0.15, "#18d8ff", 0.8),
-    "Mat_Rune_StarGold": ("#ffe27a", "#f0b832", 0.24, 0.55, "#ffa614", 0.6),
+    "Mat_Rune_Aqua": ("#8ef8ff", "#45d8f0", 0.16, 0.00, "#1ae0ff", 3.8),
+    "Mat_Rune_StarGold": ("#ffe580", "#ffc130", 0.18, 0.00, "#ffaa18", 3.4),
     "Mat_Sea_Foam": ("#ebf7fc", "#c9e4f0", 0.65, 0.00, "#000000", 0.0),
+    "Mat_Harbor_Navy": ("#22568a", "#163b61", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Crate_Pine": ("#cfa46e", "#ad824d", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Sea_Moss_Stone": ("#5d6a52", "#45503b", 0.84, 0.00, "#000000", 0.0),
 }
 
 GLOW_MATERIALS = {
@@ -166,12 +249,16 @@ GLOW_MATERIALS = {
     "Mat_Glow_Chapel",
     "Mat_Glow_Keep",
     "Mat_Glow_Rose",
+    "Mat_Glow_CandleCore",
     "Mat_Torch_Ember",
     "Mat_Torch_Inner",
     "Mat_Torch_Outer",
     "Mat_Lantern_Glow",
     "Mat_Lantern_Glass",
+    "Mat_Lantern_Core",
+    "Mat_Lantern_Flame",
     "Mat_Flame_Core",
+    "Mat_Flame_Inner",
     "Mat_Flame_Outer",
     "Mat_Flame_Core_0",
     "Mat_Flame_Core_1",
@@ -179,6 +266,9 @@ GLOW_MATERIALS = {
     "Mat_Flame_Halo_0",
     "Mat_Flame_Halo_1",
     "Mat_Flame_Halo_2",
+    "Mat_Fire_Ember",
+    "Mat_Fire_Inner",
+    "Mat_Fire_Outer",
     "Mat_Cabin_Win_0",
     "Mat_Cabin_Win_1",
     "Mat_Cabin_Win_2",
@@ -190,7 +280,17 @@ GLOW_MATERIALS = {
     "Mat_Beacon_Core",
     "Mat_Beacon_Ember",
     "Mat_Beacon_Halo",
+    "Mat_Gold_Glint",
+    "Mat_Rune_StarGold",
     "Mat_Robber_Eye",
+}
+
+COOL_GLOW_MATERIALS = {
+    "Mat_Crystal_Core_0",
+    "Mat_Crystal_Core_1",
+    "Mat_Crystal_Core_2",
+    "Mat_Crystal_Core_Cart",
+    "Mat_Rune_Aqua",
 }
 
 RESOURCE_CENTER_CLEAR_TILES = {
@@ -312,6 +412,8 @@ def layer_for_material(asset_name, mat_name):
             return "tint"
         if base == "Mat_Ore_Crystal":
             return "track"
+    if base in COOL_GLOW_MATERIALS:
+        return "coolglow"
     if base in GLOW_MATERIALS:
         return "glow"
     return "static"
@@ -537,11 +639,20 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
                 # Neutral white with crisp shingle/fold luminance relief so InstancedMesh.setColorAt stays vivid
                 lum = max(0.82, min(1.0, (0.90 + 0.10 * nval) * top_lift))
                 r, g, b = lum, lum, lum
-            elif layer_role == "glow":
-                # Rich warm candle/torch/kiln hue baked per material
-                r = min(1.0, main_lin[0] * 0.55 + em_lin[0] * 0.65)
-                g = min(1.0, main_lin[1] * 0.55 + em_lin[1] * 0.55)
-                b = min(1.0, main_lin[2] * 0.55 + em_lin[2] * 0.45)
+            elif layer_role in ("glow", "coolglow"):
+                # Rich warm candle/torch/kiln or cool sapphire/aqua hue baked per material
+                r = min(1.0, main_lin[0] * 0.58 + em_lin[0] * 0.62)
+                g = min(1.0, main_lin[1] * 0.58 + em_lin[1] * 0.58)
+                b = min(1.0, main_lin[2] * 0.58 + em_lin[2] * 0.58)
+            elif key == "Mat_Fog_Vortex_Ocean":
+                # Preserve exact abyssal whirlpool gradient from vortex eye (-0.025, -0.015) to turquoise outer swells
+                rv = math.hypot(co.x + 0.025, co.y + 0.015)
+                u_rad = max(0.0, min(1.0, (rv - 0.05) / 0.66))
+                swirl = 0.5 + 0.5 * math.sin(5.0 * math.atan2(co.y + 0.015, co.x + 0.025) - 9.0 * math.log(rv + 0.14))
+                mix_f = max(0.0, min(1.0, u_rad * 0.82 + swirl * 0.18 * u_rad))
+                r = alt_lin[0] * (1.0 - mix_f) + main_lin[0] * mix_f
+                g = alt_lin[1] * (1.0 - mix_f) + main_lin[1] * mix_f
+                b = alt_lin[2] * (1.0 - mix_f) + main_lin[2] * mix_f
             else:
                 r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
                 g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)
@@ -693,10 +804,22 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=src_glb)
 
+        # Nudge Pasture_Sheep_3 slightly outward (+3.8cm, -1.5cm) so its fluffy flank stays 100% clear of the r=0.25 number token!
+        if name == "Tile_Pasture":
+            sheep3 = bpy.data.objects.get("Pasture_Sheep_3_Body")
+            if sheep3 is not None:
+                sheep3.location.x += 0.038
+                sheep3.location.y -= 0.015
+                bpy.context.view_layer.update()
+
         # Collect candidate mesh objects for this asset
         all_meshes = []
         flag_meshes = []
         crown_meshes = []
+        explicit_rotor_meshes = []
+        explicit_rotor_hub = None
+        explicit_rotor_axis_three = None
+        explicit_rotor_speed = 1.1
 
         for o in list(bpy.data.objects):
             if o.type != 'MESH':
@@ -712,37 +835,64 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if name == "Piece_City" and oname.startswith("City_Flag"):
                 flag_meshes.append(o)
                 continue
+            if name == "Prop_Harbor" and oname.startswith("Harbor_Banner"):
+                flag_meshes.append(o)
+                continue
             if name == "Piece_Metropolis" and (
                 oname.startswith("Metro_Astrolabe") or oname.startswith("Metro_Crown")
             ):
                 crown_meshes.append(o)
                 continue
+            if name == "Tile_Fields" and oname.startswith("Fields_Windmill_Rotor"):
+                explicit_rotor_meshes.append(o)
+                mount = bpy.data.objects.get("Fields_Windmill_Mount") or o
+                explicit_rotor_hub = mount.matrix_world.to_translation().copy()
+                ax_bl = (mount.matrix_world.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+                explicit_rotor_axis_three = [round(ax_bl.x, 5), round(ax_bl.z, 5), round(-ax_bl.y, 5)]
+                explicit_rotor_speed = 1.15
+                continue
+            if name == "Tile_Gold" and oname.startswith("Gold_Waterwheel"):
+                explicit_rotor_meshes.append(o)
+                explicit_rotor_hub = o.matrix_world.to_translation().copy()
+                ax_bl = (o.matrix_world.to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+                explicit_rotor_axis_three = [round(ax_bl.x, 5), round(ax_bl.z, 5), round(-ax_bl.y, 5)]
+                explicit_rotor_speed = -1.65
+                continue
+            if name == "Tile_Fog" and oname.startswith("Fog_Cloud_"):
+                explicit_rotor_meshes.append(o)
+                explicit_rotor_hub = Vector((-0.025, -0.015, 0.16))
+                explicit_rotor_axis_three = [0.0, 1.0, 0.0]
+                explicit_rotor_speed = 0.18
+                continue
             all_meshes.append(o)
 
         raw_tris = 0
-        for o in all_meshes + flag_meshes + crown_meshes:
+        for o in all_meshes + flag_meshes + crown_meshes + explicit_rotor_meshes:
             o.data.calc_loop_triangles()
             raw_tris += len(o.data.loop_triangles)
 
         # Compute overall Z bounds for vertical AO gradient
         zs = [
             (o.matrix_world @ v.co).z
-            for o in (all_meshes + flag_meshes + crown_meshes)
+            for o in (all_meshes + flag_meshes + crown_meshes + explicit_rotor_meshes)
             for v in o.data.vertices
         ]
         z_bounds = (min(zs), max(zs)) if zs else (0.0, 0.6)
 
         rotor_slices = {}
-        rotor_hub = None
-        rotor_axis_three = None
+        rotor_hub = explicit_rotor_hub
+        rotor_axis_three = explicit_rotor_axis_three
+        rotor_speed = explicit_rotor_speed
 
-        if name == "Tile_Fields":
+        if name == "Tile_Fields" and not explicit_rotor_meshes:
             main_slices, rotor_slices, rotor_hub, rotor_axis_three = separate_windmill_rotor_from_fields(all_meshes)
         else:
             main_slices = extract_bmesh_slices_from_objects(
                 all_meshes,
                 flatten_center=(name in RESOURCE_CENTER_CLEAR_TILES),
             )
+            if explicit_rotor_meshes:
+                rotor_slices = extract_bmesh_slices_from_objects(explicit_rotor_meshes, flatten_center=False)
 
         flag_slices = extract_bmesh_slices_from_objects(flag_meshes) if flag_meshes else {}
         crown_slices = extract_bmesh_slices_from_objects(crown_meshes) if crown_meshes else {}
@@ -754,18 +904,19 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         rotor_counts = preclean_and_count_tris(rotor_slices, high_poly)
 
         # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
+        rotor_cap = 750 if name == "Tile_Fog" else 560
         sub_budget = 0
         if flag_counts:
-            sub_budget += min(220, sum(flag_counts.values()))
+            sub_budget += min(260, sum(flag_counts.values()))
         if crown_counts:
             sub_budget += min(480, sum(crown_counts.values()))
         if rotor_counts:
-            sub_budget += min(440, sum(rotor_counts.values()))
+            sub_budget += min(rotor_cap, sum(rotor_counts.values()))
 
         main_budget = max(600, target_tris - sub_budget)
 
         def bake_group(slices_dict, counts_dict, group_budget):
-            by_layer = {"static": [], "tint": [], "glow": [], "track": []}
+            by_layer = {"static": [], "tint": [], "glow": [], "coolglow": [], "track": []}
             weights = {k: (cnt ** 0.88) for k, cnt in counts_dict.items() if cnt > 0}
             w_sum = sum(weights.values()) or 1.0
             total_cur = sum(counts_dict.values())
@@ -775,7 +926,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                     bm.free()
                     continue
                 role = layer_for_material(name, k)
-                min_floor = 36 if role in ("glow", "track") else 28
+                min_floor = 36 if role in ("glow", "coolglow", "track") else 28
                 slot_target = cnt if total_cur <= group_budget else max(min_floor, int(round(group_budget * (weights[k] / w_sum))))
                 baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_bounds)
                 if baked_bm is not None:
@@ -783,9 +934,9 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             return by_layer
 
         main_baked = bake_group(main_slices, main_counts, main_budget)
-        flag_baked = bake_group(flag_slices, flag_counts, 220) if flag_slices else None
-        crown_baked = bake_group(crown_slices, crown_counts, 480) if crown_slices else None
-        rotor_baked = bake_group(rotor_slices, rotor_counts, 440) if rotor_slices else None
+        flag_baked = bake_group(flag_slices, flag_counts, 260) if flag_counts else None
+        crown_baked = bake_group(crown_slices, crown_counts, 480) if crown_counts else None
+        rotor_baked = bake_group(rotor_slices, rotor_counts, rotor_cap) if rotor_counts else None
 
         # Clear scene objects and construct clean export hierarchy for this asset
         for o in list(bpy.data.objects):
@@ -795,19 +946,26 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         mat_tint = make_export_material("Mat_Export_Tint", roughness=0.42, metallic=0.04)
         mat_track = make_export_material("Mat_Export_Track", roughness=0.22, metallic=0.30, emissive=(0.12, 0.12, 0.12), emissive_strength=0.35)
         mat_glow = make_export_material("Mat_Export_Glow", roughness=0.20, metallic=0.00, emissive=(1.0, 0.62, 0.18), emissive_strength=2.2)
+        mat_coolglow = make_export_material("Mat_Export_CoolGlow", roughness=0.16, metallic=0.05, emissive=(0.16, 0.78, 1.0), emissive_strength=2.0)
 
         root_empty = bpy.data.objects.new(name, None)
         bpy.context.scene.collection.objects.link(root_empty)
 
         out_tris = 0
-        layer_mats = {"static": mat_static, "tint": mat_tint, "glow": mat_glow, "track": mat_track}
+        layer_mats = {
+            "static": mat_static,
+            "tint": mat_tint,
+            "glow": mat_glow,
+            "coolglow": mat_coolglow,
+            "track": mat_track,
+        }
         for role, bms in main_baked.items():
             if bms:
                 _, t = build_layer_mesh_object(f"{name}__{role}", bms, layer_mats[role], root_empty)
                 out_tris += t
 
         if flag_baked:
-            flag_pivot = Vector((-0.1050, 0.0100, 0.6715))
+            flag_pivot = Vector((0.1518, 0.1139, 0.6420)) if name == "Prop_Harbor" else Vector((-0.1050, 0.0100, 0.6715))
             for role, bms in flag_baked.items():
                 if bms:
                     _, t = build_layer_mesh_object(f"{name}__flag_{role}", bms, layer_mats[role], root_empty, pivot_bl=flag_pivot)
@@ -831,7 +989,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                     mat_static,
                     root_empty,
                     pivot_bl=rotor_hub,
-                    extras={"rotorAxis": rotor_axis_three},
+                    extras={"rotorAxis": rotor_axis_three, "rotorSpeed": rotor_speed},
                 )
                 out_tris += t
 

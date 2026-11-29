@@ -15,6 +15,7 @@ export interface AssetLayers {
   static?: THREE.BufferGeometry;
   tint?: THREE.BufferGeometry;
   glow?: THREE.BufferGeometry;
+  coolglow?: THREE.BufferGeometry;
   track?: THREE.BufferGeometry;
 }
 
@@ -34,6 +35,12 @@ export interface TileLayers extends AssetLayers {
   rotor?: THREE.BufferGeometry;
   rotorPivot?: [number, number, number];
   rotorAxis?: [number, number, number];
+  rotorSpeed?: number;
+}
+
+export interface HarborLayers extends AssetLayers {
+  flagStatic?: THREE.BufferGeometry;
+  flagPivot: [number, number, number];
 }
 
 export interface PieceModelSet {
@@ -49,7 +56,7 @@ export interface PieceModelSet {
 
 export interface TileModelSet {
   tiles: Partial<Record<number, TileLayers>>;
-  harbor?: AssetLayers;
+  harbor?: HarborLayers;
 }
 
 const TILE_NODE_TO_CODE: Record<string, number> = {
@@ -175,7 +182,7 @@ function readStandardLayers(root: THREE.Object3D): AssetLayers {
     if (!(child as THREE.Mesh).isMesh) continue;
     const mesh = child as THREE.Mesh;
     const suffix = child.name.split('__')[1];
-    if (suffix === 'static' || suffix === 'tint' || suffix === 'glow' || suffix === 'track') {
+    if (suffix === 'static' || suffix === 'tint' || suffix === 'glow' || suffix === 'coolglow' || suffix === 'track') {
       layers[suffix] = unpackMeshGeometry(mesh);
     }
   }
@@ -275,11 +282,20 @@ export function loadTileModels(): Promise<TileModelSet | null> {
     if (!scene) return null;
     try {
       const tiles: Partial<Record<number, TileLayers>> = {};
-      let harbor: AssetLayers | undefined;
+      let harbor: HarborLayers | undefined;
 
       for (const root of scene.children) {
         if (root.name === 'Prop_Harbor') {
-          harbor = readStandardLayers(root);
+          let flagPivot: [number, number, number] = [0.1518, 0.642, -0.1139];
+          let flagStatic: THREE.BufferGeometry | undefined;
+          for (const ch of root.children) {
+            if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__flag_static')) {
+              const mesh = ch as THREE.Mesh;
+              flagPivot = asVec3Tuple(mesh.userData?.pivot, flagPivot);
+              flagStatic = unpackMeshGeometry(mesh, flagPivot);
+            }
+          }
+          harbor = { ...readStandardLayers(root), flagStatic, flagPivot };
           continue;
         }
         const code = TILE_NODE_TO_CODE[root.name];
@@ -288,10 +304,12 @@ export function loadTileModels(): Promise<TileModelSet | null> {
         for (const ch of root.children) {
           if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__rotor')) {
             const mesh = ch as THREE.Mesh;
-            const pivot = asVec3Tuple(mesh.userData?.pivot, [0.35, 0.655, -0.084]);
-            const axis = asVec3Tuple(mesh.userData?.rotorAxis, [-0.89, -0.19, 0.41]);
+            const pivot = asVec3Tuple(mesh.userData?.pivot, [0.247, 0.742, -0.213]);
+            const axis = asVec3Tuple(mesh.userData?.rotorAxis, [-0.584, 0.113, 0.804]);
+            const speed = typeof mesh.userData?.rotorSpeed === 'number' ? mesh.userData.rotorSpeed : 1.15;
             entry.rotorPivot = pivot;
             entry.rotorAxis = axis;
+            entry.rotorSpeed = speed;
             entry.rotor = unpackMeshGeometry(mesh, pivot);
           }
         }

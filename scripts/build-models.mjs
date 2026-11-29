@@ -72,15 +72,15 @@ const PIECE_SPECS = [
 ];
 
 const TILE_SPECS = [
-  { name: 'Tile_Hills', folder: '09-hills', targetTris: 3800 },
-  { name: 'Tile_Fields', folder: '10-fields', targetTris: 3800 },
-  { name: 'Tile_Forest', folder: '11-forest', targetTris: 3800 },
-  { name: 'Tile_Pasture', folder: '12-pasture', targetTris: 4000 },
-  { name: 'Tile_Mountains', folder: '13-mountains', targetTris: 3800 },
-  { name: 'Tile_Desert', folder: '14-desert', targetTris: 3100 },
-  { name: 'Tile_Gold', folder: '15-gold', targetTris: 3600 },
-  { name: 'Tile_Fog', folder: '16-fog', targetTris: 2600 },
-  { name: 'Prop_Harbor', folder: '17-harbor', targetTris: 1800 },
+  { name: 'Tile_Hills', folder: '09-hills', targetTris: 4100 },
+  { name: 'Tile_Fields', folder: '10-fields', targetTris: 4300 },
+  { name: 'Tile_Forest', folder: '11-forest', targetTris: 4200 },
+  { name: 'Tile_Pasture', folder: '12-pasture', targetTris: 4400 },
+  { name: 'Tile_Mountains', folder: '13-mountains', targetTris: 4200 },
+  { name: 'Tile_Desert', folder: '14-desert', targetTris: 3800 },
+  { name: 'Tile_Gold', folder: '15-gold', targetTris: 4300 },
+  { name: 'Tile_Fog', folder: '16-fog', targetTris: 3400 },
+  { name: 'Prop_Harbor', folder: '17-harbor', targetTris: 3100 },
 ];
 
 function resolveAssetSource(upstream, kitGlb, spec) {

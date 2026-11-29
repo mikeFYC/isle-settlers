@@ -8,10 +8,10 @@
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 402048
+      "bytes": 712160
     }
   },
-  "totalBytes": 891692,
+  "totalBytes": 1201804,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -56,47 +56,47 @@
     "Tile_Hills": {
       "source": "Tile_Hills.glb",
       "rawTris": 40724,
-      "finalTris": 3804
+      "finalTris": 4122
     },
     "Tile_Fields": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 4006,
-      "finalTris": 3660
+      "source": "Tile_Fields.glb",
+      "rawTris": 44476,
+      "finalTris": 4094
     },
     "Tile_Forest": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 4872,
-      "finalTris": 3792
+      "source": "Tile_Forest.glb",
+      "rawTris": 38810,
+      "finalTris": 4273
     },
     "Tile_Pasture": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 9032,
-      "finalTris": 3998
+      "source": "Tile_Pasture.glb",
+      "rawTris": 43246,
+      "finalTris": 4526
     },
     "Tile_Mountains": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 4740,
-      "finalTris": 3792
+      "source": "Tile_Mountains.glb",
+      "rawTris": 32912,
+      "finalTris": 4118
     },
     "Tile_Desert": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 3154,
-      "finalTris": 2978
+      "source": "Tile_Desert.glb",
+      "rawTris": 41448,
+      "finalTris": 3932
     },
     "Tile_Gold": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 4220,
-      "finalTris": 3586
+      "source": "Tile_Gold.glb",
+      "rawTris": 42538,
+      "finalTris": 3943
     },
     "Tile_Fog": {
       "source": "Tile_Fog.glb",
-      "rawTris": 38124,
-      "finalTris": 2679
+      "rawTris": 38222,
+      "finalTris": 3429
     },
     "Prop_Harbor": {
-      "source": "isle-settlers-catan-kit.glb [kit]",
-      "rawTris": 1764,
-      "finalTris": 1764
+      "source": "Prop_Harbor.glb",
+      "rawTris": 35426,
+      "finalTris": 2956
     }
   }
 }
