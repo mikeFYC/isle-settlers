@@ -106,7 +106,7 @@ web/             Vite + SolidJS + Three.js                               ✅（�
 - **动画**：新棋子落下、强盗移动、骰子、资源从地块飞到对应玩家，均在动画期间才持续渲染。
 - **WebGPU 设备丢失时自动重建为 WebGL2**；也可以用 `?renderer=webgl` 强制使用 WebGL2。
 - Three.js 单独一个 chunk，懒加载：HUD 先渲染，3D 场景随后加载。
-- 原创 low-poly 风格，模型用代码生成（尚无贴图），后续换成 Blender 模型。
+- **渐进式 3D 模型管线（`pnpm build:models`）**：首屏立即渲染内置轻量程序化几何体（并在 `dist-embed` 单文件离线模式下静默兜底）；后台通过 `GLTFLoader` + `MeshoptDecoder` 异步加载由 Blender 5.2 按材质减面烘焙顶点色并经 `gltf-transform (meshopt)` 压缩的 `pieces.glb` / `tiles.glb`（合包 < 1 MB），拆分为可染色层（`InstancedMesh.setColorAt` 玩家色）、静态多材质顶点色层与昼/暮/夜联动暖光自发光层，保持低绘制调用。
 
 ## 实测数据（v0.1，本仓库首个提交）
 

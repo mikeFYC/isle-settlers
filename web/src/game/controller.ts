@@ -537,6 +537,7 @@ export function createGame(source: GameSource, renderer: BoardRenderer) {
       }
     });
     if (!out.length) return;
+    renderer.pulseProduction(tiles);
     setFlights((f) => [...f, ...out]);
     window.setTimeout(() => setFlights((f) => f.filter((x) => !out.includes(x))), 1100);
   }

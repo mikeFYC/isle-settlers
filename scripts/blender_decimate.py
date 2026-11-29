@@ -1,0 +1,901 @@
+"""
+Blender 5.2 headless decimation & semantic-layer baking script for Isle Settlers.
+
+Invoked by `scripts/build-models.mjs`:
+  blender --background --python scripts/blender_decimate.py -- --config <path/to/config.json>
+
+For each piece, terrain tile, and prop:
+1. Imports the highest-priority upstream `.glb` (or extracts the named prototype from
+   `isle-settlers-catan-kit.glb` when individual tile workshop `.glb`s are not yet present).
+2. Strips studio backdrops, lights, armatures, debug icospheres, and baked static smoke spheres.
+3. Extracts animated child sub-parts (`Piece_City` war flag, `Piece_Metropolis` astrolabe crown,
+   `Tile_Fields` 4-sail windmill rotor with exact PCA axle vector) around their true local pivots.
+4. Splits faces by material slot so material boundaries never bleed during decimation, collapses
+   redundant micro-bevel subdivisions, and decimates each asset into its target triangle budget
+   (`1,500–4,500` tris per piece, `2,000–4,500` tris per tile).
+5. Bakes procedural two-tone masonry/timber/foliage colors + subtle AO/bevel relief into `COLOR_0`
+   vertex colors and merges into clean semantic layers (`__static`, `__tint`, `__glow`, `__track`)
+   for ultra-low draw-call `InstancedMesh` rendering in Three.js (WebGPU & WebGL2).
+"""
+
+import os
+import sys
+import json
+import math
+import bpy
+import bmesh
+from mathutils import Vector, Matrix, noise
+
+# Complete ground-truth material palette from upstream Blender studio_kit & workshops:
+# name -> (hex_main, hex_alt, roughness, metallic, em_hex, em_strength)
+MATERIAL_PALETTE = {
+    "Mat_Beach_Sand": ("#dec892", "#cab179", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Black_Hull": ("#262229", "#1a171c", 0.55, 0.00, "#000000", 0.0),
+    "Mat_Brick_Clay": ("#c45233", "#9e3b20", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Burlap_Sack": ("#b89358", "#997640", 0.85, 0.00, "#000000", 0.0),
+    "Mat_Burlap_Patch": ("#8f6532", "#6e4b22", 0.88, 0.00, "#000000", 0.0),
+    "Mat_Cactus_Green": ("#448c4f", "#316e3b", 0.62, 0.00, "#000000", 0.0),
+    "Mat_Crimson_Trim": ("#c22b32", "#961c22", 0.45, 0.00, "#000000", 0.0),
+    "Mat_Desert_Base": ("#e6d29e", "#d1b87d", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Desert_Dune": ("#dcba86", "#be9964", 0.88, 0.00, "#000000", 0.0),
+    "Mat_Desert_Sandstone": ("#c99b68", "#a37444", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Driftwood": ("#947d64", "#725c46", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Fields_Base": ("#e3b849", "#c9992e", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Fog_Cloud": ("#e6f2fa", "#cde0ed", 0.90, 0.00, "#000000", 0.0),
+    "Mat_Fog_Sea": ("#8eb0c6", "#7396ad", 0.35, 0.00, "#000000", 0.0),
+    "Mat_Forest_Base": ("#2e7a46", "#215c34", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Gold_Nugget": ("#ffd242", "#e6a817", 0.22, 0.92, "#593d00", 0.22),
+    "Mat_Gold_Antique": ("#d48a17", "#ad660b", 0.33, 0.88, "#2e1a00", 0.07),
+    "Mat_Gold_Valley": ("#7d5e36", "#614726", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Hex_Rim": ("#cbbfa6", "#b5a489", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Hills_Base": ("#c7683e", "#a84f2b", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Iron_Dark": ("#3a3e47", "#282b32", 0.38, 0.82, "#000000", 0.0),
+    "Mat_Kiln_Glow": ("#ff8c24", "#ff5500", 0.25, 0.00, "#ff6a00", 4.0),
+    "Mat_Kiln_Stone": ("#7d7268", "#635950", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Knight_Steel": ("#cfd8e3", "#a3aeb9", 0.24, 0.88, "#000000", 0.0),
+    "Mat_Chainmail_Iron": ("#656c78", "#434952", 0.34, 0.88, "#000000", 0.0),
+    "Mat_Metropolis_Gold": ("#ffd042", "#e5a519", 0.22, 0.90, "#593a00", 0.20),
+    "Mat_Mortar_Dark": ("#3d3834", "#2e2a27", 0.92, 0.00, "#000000", 0.0),
+    "Mat_Mountain_Base": ("#828894", "#676d78", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Oasis_Water": ("#26b0c9", "#1b89a3", 0.12, 0.00, "#000000", 0.0),
+    "Mat_Ore_Crystal": ("#5994ff", "#8cbaff", 0.16, 0.35, "#2c68eb", 0.85),
+    "Mat_Palm_Leaf": ("#4d9946", "#357830", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Pasture_Base": ("#8ac466", "#6ea84c", 0.75, 0.00, "#000000", 0.0),
+    "Mat_Piece_Tintable": ("#ffffff", "#ebebeb", 0.38, 0.00, "#000000", 0.0),
+    "Mat_Pine_Dark": ("#1c5932", "#144224", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Pine_Light": ("#33854e", "#24693b", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Plaster_Cream": ("#f4eee1", "#e2d7c3", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Robber_Cloak": ("#38343b", "#272429", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Robber_Mantle": ("#564942", "#3d332e", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Robber_Tunic": ("#665c4e", "#4b4338", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Robber_Mask": ("#a12b2b", "#701919", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Robber_Eye": ("#ffd166", "#ffa62b", 0.15, 0.00, "#ffb238", 1.35),
+    "Mat_Hood_Shadow": ("#0b090e", "#060508", 0.99, 0.00, "#000000", 0.0),
+    "Mat_Bandit_Skin": ("#ba8664", "#946446", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Visage_Skin": ("#d8a886", "#bc8866", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Brass_Aged": ("#dda93b", "#aa7b1f", 0.26, 0.88, "#000000", 0.0),
+    "Mat_Ruby_Gem": ("#e6263a", "#991020", 0.12, 0.10, "#660914", 0.25),
+    "Mat_Emerald_Gem": ("#22b06c", "#0f6e40", 0.12, 0.10, "#084225", 0.20),
+    "Mat_Canyon_Ochre": ("#b88454", "#8f6138", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Rock_Dark": ("#5e6470", "#454a54", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Sail_Canvas": ("#fbf6e8", "#ede3cc", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Sail_Seam": ("#ede2ca", "#d8cab0", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Hemp_Rope": ("#d8b77a", "#af8e54", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Rope_Hemp": ("#ba9765", "#98784a", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Sheep_Face": ("#3b3531", "#2b2623", 0.65, 0.00, "#000000", 0.0),
+    "Mat_Slate_Roof": ("#454d59", "#343b45", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Snow_Cap": ("#f5f8fc", "#e3ebf5", 0.48, 0.00, "#000000", 0.0),
+    "Mat_Stone_Trim": ("#a6a096", "#8c857a", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Stone_Warm": ("#b5a795", "#968775", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Marble_White": ("#f5f2eb", "#e3ddd1", 0.34, 0.00, "#000000", 0.0),
+    "Mat_Marble_Cream": ("#e8dec9", "#cfc2aa", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Lapis_Mosaic": ("#2452b3", "#16357a", 0.38, 0.06, "#000000", 0.0),
+    "Mat_Leather_Dark": ("#4f3222", "#382216", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Leather_Tan": ("#875838", "#643f26", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Wheat_Gold": ("#ebb93b", "#cf941f", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Wood_Bark": ("#5c3c26", "#452b1a", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Wood_Plank": ("#966843", "#784f30", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Wood_Teak": ("#805333", "#664025", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Wool_White": ("#f7f5ed", "#e6e1d3", 0.88, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Deck": ("#8d6341", "#6f4c30", 0.60, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Keel": ("#211d20", "#161316", 0.80, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Oak_Dark": ("#3b3539", "#2c272b", 0.46, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Oak_Mid": ("#4e433f", "#3a312e", 0.48, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Oak_Slate": ("#434651", "#32353e", 0.45, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Sail_Black": ("#3d3a43", "#2e2b34", 0.62, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Sail_Patch": ("#575055", "#443e43", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Pirate_Wale": ("#332d31", "#252024", 0.36, 0.00, "#000000", 0.0),
+    # Warm Emissive Materials
+    "Mat_Window_Warm": ("#ffd275", "#ffb340", 0.20, 0.00, "#ffaa33", 2.8),
+    "Mat_Window_Ember": ("#8c3208", "#662004", 0.40, 0.00, "#d94b04", 1.2),
+    "Mat_Glow_Chapel": ("#ffbc42", "#ff9914", 0.20, 0.00, "#ff6a08", 3.2),
+    "Mat_Glow_Keep": ("#ffb538", "#ff9110", 0.20, 0.00, "#ff6206", 2.4),
+    "Mat_Glow_Rose": ("#ffc44d", "#ffa31a", 0.18, 0.00, "#ff730a", 3.6),
+    "Mat_Torch_Ember": ("#992205", "#661402", 0.70, 0.00, "#ff3300", 3.2),
+    "Mat_Torch_Inner": ("#fff275", "#ffd633", 0.10, 0.00, "#ffc414", 6.8),
+    "Mat_Torch_Outer": ("#ff5514", "#ff2a00", 0.25, 0.00, "#ff3300", 2.9),
+    "Mat_Lantern_Glow": ("#ffe8b0", "#ffc157", 0.18, 0.00, "#ffb84d", 3.9),
+    "Mat_Lantern_Glass": ("#ffecc2", "#ffc966", 0.10, 0.00, "#ffa028", 1.8),
+    "Mat_Flame_Core": ("#fff7c9", "#ffd966", 0.15, 0.00, "#ffea8a", 8.0),
+    "Mat_Flame_Outer": ("#ff801a", "#ff4000", 0.25, 0.00, "#ff6e0a", 5.0),
+    "Mat_Flame_Core_0": ("#fff5c4", "#ffd966", 0.12, 0.00, "#ffeea8", 8.0),
+    "Mat_Flame_Core_1": ("#fff5c4", "#ffd966", 0.12, 0.00, "#ffe4a0", 8.0),
+    "Mat_Flame_Core_2": ("#fff5c4", "#ffd966", 0.12, 0.00, "#ffd694", 8.0),
+    "Mat_Flame_Halo_0": ("#ff6a14", "#ff3d00", 0.18, 0.00, "#ff5508", 4.5),
+    "Mat_Flame_Halo_1": ("#ff6a14", "#ff3d00", 0.18, 0.00, "#ff5508", 4.5),
+    "Mat_Flame_Halo_2": ("#ff6a14", "#ff3d00", 0.18, 0.00, "#ff5508", 4.5),
+    "Mat_Cabin_Win_0": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.2),
+    "Mat_Cabin_Win_1": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.2),
+    "Mat_Cabin_Win_2": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.0),
+    # 09-hills & 16-fog bespoke workshop materials
+    "Mat_Brick_Fired_Dark": ("#9c3c24", "#752916", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Brick_Terracotta_Warm": ("#de7043", "#ba532a", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Clay_Ochre": ("#db7d42", "#b85e28", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Clay_Raw": ("#cf6036", "#ab4520", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Clay_Wet": ("#8f341d", "#692210", 0.45, 0.00, "#000000", 0.0),
+    "Mat_Hills_Terracotta": ("#c7633b", "#a34926", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Kiln_Soot": ("#2b2523", "#1a1615", 0.90, 0.00, "#000000", 0.0),
+    "Mat_Stone_Sandstone": ("#ba9b7c", "#99795b", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Kiln_Ember_Pulse": ("#ff7a24", "#ff4800", 0.25, 0.00, "#ff4800", 5.6),
+    "Mat_Kiln_Ember_Wall": ("#cc440a", "#992804", 0.35, 0.00, "#ff4400", 2.4),
+    "Mat_Kiln_Flame_Inner": ("#fff078", "#ffc424", 0.12, 0.00, "#ffba14", 9.5),
+    "Mat_Kiln_Flame_Outer": ("#ff5514", "#d91800", 0.20, 0.00, "#ff3800", 4.8),
+    "Mat_Beacon_Core": ("#fff59e", "#ffd24d", 0.12, 0.00, "#ffa014", 6.8),
+    "Mat_Beacon_Ember": ("#b84814", "#802b06", 0.30, 0.00, "#ff5b00", 2.2),
+    "Mat_Beacon_Halo": ("#ffc466", "#ff8c24", 0.18, 0.00, "#ff6608", 3.2),
+    "Mat_Buoy_Bronze": ("#8f5930", "#663c1d", 0.38, 0.72, "#000000", 0.0),
+    "Mat_Compass_Brass": ("#998b76", "#786c5b", 0.52, 0.35, "#000000", 0.0),
+    "Mat_Copper_Patina": ("#3f8c7e", "#2b665b", 0.52, 0.30, "#000000", 0.0),
+    "Mat_Fog_Abyss": ("#143d59", "#0d2b40", 0.32, 0.00, "#000000", 0.0),
+    "Mat_Fog_Cloud_Deep": ("#c2dbed", "#9fbdd8", 0.90, 0.00, "#000000", 0.0),
+    "Mat_Fog_Cloud_High": ("#f2f7fc", "#dde9f5", 0.90, 0.00, "#000000", 0.0),
+    "Mat_Fog_Cloud_Mid": ("#ddebf7", "#c0d6ea", 0.90, 0.00, "#000000", 0.0),
+    "Mat_Fog_Sea_Rich": ("#1d6180", "#144761", 0.32, 0.00, "#000000", 0.0),
+    "Mat_Fog_Shall_Turq": ("#29859c", "#1d6578", 0.28, 0.00, "#000000", 0.0),
+    "Mat_Hex_SeaStone": ("#4c6270", "#374954", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Reef_Basalt": ("#3c4852", "#2a333b", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Reef_Wet": ("#29353d", "#1c252b", 0.42, 0.00, "#000000", 0.0),
+    "Mat_Rune_Aqua": ("#7ef4ff", "#45d1eb", 0.20, 0.15, "#18d8ff", 0.8),
+    "Mat_Rune_StarGold": ("#ffe27a", "#f0b832", 0.24, 0.55, "#ffa614", 0.6),
+    "Mat_Sea_Foam": ("#ebf7fc", "#c9e4f0", 0.65, 0.00, "#000000", 0.0),
+}
+
+GLOW_MATERIALS = {
+    "Mat_Window_Warm",
+    "Mat_Window_Ember",
+    "Mat_Glow_Chapel",
+    "Mat_Glow_Keep",
+    "Mat_Glow_Rose",
+    "Mat_Torch_Ember",
+    "Mat_Torch_Inner",
+    "Mat_Torch_Outer",
+    "Mat_Lantern_Glow",
+    "Mat_Lantern_Glass",
+    "Mat_Flame_Core",
+    "Mat_Flame_Outer",
+    "Mat_Flame_Core_0",
+    "Mat_Flame_Core_1",
+    "Mat_Flame_Core_2",
+    "Mat_Flame_Halo_0",
+    "Mat_Flame_Halo_1",
+    "Mat_Flame_Halo_2",
+    "Mat_Cabin_Win_0",
+    "Mat_Cabin_Win_1",
+    "Mat_Cabin_Win_2",
+    "Mat_Kiln_Glow",
+    "Mat_Kiln_Ember_Pulse",
+    "Mat_Kiln_Ember_Wall",
+    "Mat_Kiln_Flame_Inner",
+    "Mat_Kiln_Flame_Outer",
+    "Mat_Beacon_Core",
+    "Mat_Beacon_Ember",
+    "Mat_Beacon_Halo",
+    "Mat_Robber_Eye",
+}
+
+RESOURCE_CENTER_CLEAR_TILES = {
+    "Tile_Hills",
+    "Tile_Fields",
+    "Tile_Forest",
+    "Tile_Pasture",
+    "Tile_Mountains",
+    "Tile_Gold",
+}
+
+
+def hex_to_linear_rgb(h):
+    h = h.lstrip("#")
+    r = int(h[0:2], 16) / 255.0
+    g = int(h[2:4], 16) / 255.0
+    b = int(h[4:6], 16) / 255.0
+    s2l = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return (s2l(r), s2l(g), s2l(b))
+
+
+def lin_to_hex(rgb):
+    l2s = lambda c: max(0.0, min(1.0, c * 12.92 if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055))
+    r, g, b = [int(round(l2s(c) * 255)) for c in rgb[:3]]
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def learn_materials_from_blend(blend_path):
+    """Dynamically enriches MATERIAL_PALETTE & GLOW_MATERIALS if a new workshop.blend adds materials."""
+    if not blend_path or not os.path.exists(blend_path):
+        return
+    try:
+        with bpy.data.libraries.load(blend_path, link=False) as (data_from, data_to):
+            missing = [m for m in data_from.materials if m not in MATERIAL_PALETTE and not m.startswith("Studio_")]
+            if not missing:
+                return
+            data_to.materials = missing
+        for m in data_to.materials:
+            if not m:
+                continue
+            main_hex = lin_to_hex(m.diffuse_color)
+            alt_hex = None
+            rough = 0.72
+            metal = 0.0
+            em_hex = "#000000"
+            emi = 0.0
+            if m.node_tree:
+                for nd in m.node_tree.nodes:
+                    if nd.type == 'BSDF_PRINCIPLED':
+                        rough = float(nd.inputs["Roughness"].default_value)
+                        metal = float(nd.inputs["Metallic"].default_value)
+                        bc_in = nd.inputs["Base Color"]
+                        if not bc_in.is_linked:
+                            main_hex = lin_to_hex(bc_in.default_value)
+                        else:
+                            fn = bc_in.links[0].from_node
+                            if fn.type == 'MIX':
+                                main_hex = lin_to_hex(fn.inputs[6].default_value)
+                                alt_hex = lin_to_hex(fn.inputs[7].default_value)
+                        if "Emission Color" in nd.inputs:
+                            em_hex = lin_to_hex(nd.inputs["Emission Color"].default_value)
+                        if "Emission Strength" in nd.inputs:
+                            emi = float(nd.inputs["Emission Strength"].default_value)
+            MATERIAL_PALETTE[m.name] = (main_hex, alt_hex or main_hex, rough, metal, em_hex, emi)
+            if emi >= 1.2 and "Rune" not in m.name and "Crystal" not in m.name:
+                GLOW_MATERIALS.add(m.name)
+            elif any(k in m.name for k in ("Window", "Flame", "Torch", "Lantern", "Beacon", "Ember", "Kiln_Glow")):
+                GLOW_MATERIALS.add(m.name)
+            bpy.data.materials.remove(m)
+    except Exception as exc:
+        print(f"WARN: could not inspect materials in {blend_path}: {exc}")
+
+
+def resolve_material_spec(mat):
+    """Returns (main_lin, alt_lin, rough, metal, em_lin, emi, is_glow) for a Blender material."""
+    if mat is None:
+        c = (0.75, 0.72, 0.68)
+        return (c, c, 0.75, 0.0, (0.0, 0.0, 0.0), 0.0, False)
+    base_name = mat.name.split(".")[0]
+    if base_name in MATERIAL_PALETTE:
+        mh, ah, r, m, eh, emi = MATERIAL_PALETTE[base_name]
+        return (
+            hex_to_linear_rgb(mh),
+            hex_to_linear_rgb(ah or mh),
+            r,
+            m,
+            hex_to_linear_rgb(eh),
+            emi,
+            base_name in GLOW_MATERIALS,
+        )
+    # Inspect imported glTF Principled BSDF if a brand-new material has explicit non-white color
+    bc = (0.78, 0.75, 0.70)
+    em = (0.0, 0.0, 0.0)
+    emi = 0.0
+    rough = 0.72
+    metal = 0.0
+    if mat.node_tree:
+        for nd in mat.node_tree.nodes:
+            if nd.type == 'BSDF_PRINCIPLED':
+                raw_bc = tuple(nd.inputs["Base Color"].default_value[:3])
+                if any(abs(x - 1.0) > 1e-3 for x in raw_bc):
+                    bc = raw_bc
+                rough = float(nd.inputs["Roughness"].default_value)
+                metal = float(nd.inputs["Metallic"].default_value)
+                if "Emission Color" in nd.inputs:
+                    em = tuple(nd.inputs["Emission Color"].default_value[:3])
+                if "Emission Strength" in nd.inputs:
+                    emi = float(nd.inputs["Emission Strength"].default_value)
+    is_glow = emi >= 1.1 or any(k in base_name for k in ("Glow", "Window", "Flame", "Torch", "Lantern", "Beacon", "Rune"))
+    return (bc, bc, rough, metal, em, emi, is_glow)
+
+
+def layer_for_material(asset_name, mat_name):
+    base = (mat_name or "").split(".")[0]
+    if base == "Mat_Piece_Tintable":
+        return "tint"
+    if asset_name == "Piece_Metropolis":
+        if base == "Mat_Lapis_Mosaic":
+            return "tint"
+        if base == "Mat_Ore_Crystal":
+            return "track"
+    if base in GLOW_MATERIALS:
+        return "glow"
+    return "static"
+
+
+def make_export_material(name, roughness=0.68, metallic=0.06, emissive=(0.0, 0.0, 0.0), emissive_strength=0.0):
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name=name)
+    mat.node_tree.nodes.clear()
+    out = mat.node_tree.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = mat.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
+    vcol = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    vcol.layer_name = "Col"
+    bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    if emissive_strength > 0.0:
+        bsdf.inputs["Emission Color"].default_value = (emissive[0], emissive[1], emissive[2], 1.0)
+        bsdf.inputs["Emission Strength"].default_value = emissive_strength
+    mat.node_tree.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
+    mat.node_tree.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def compute_pca_smallest_axis(coords):
+    """Finds the unit normal of the best-fit plane through 3D points via power iteration / Jacobi on 3x3 covariance."""
+    n = len(coords)
+    if n < 3:
+        return Vector((-1.0, 0.0, 0.0))
+    mean = sum(coords, Vector((0.0, 0.0, 0.0))) / n
+    c = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for p in coords:
+        d = p - mean
+        c[0][0] += d.x * d.x
+        c[0][1] += d.x * d.y
+        c[0][2] += d.x * d.z
+        c[1][1] += d.y * d.y
+        c[1][2] += d.y * d.z
+        c[2][2] += d.z * d.z
+    c[1][0] = c[0][1]
+    c[2][0] = c[0][2]
+    c[2][1] = c[1][2]
+
+    # Symmetric 3x3 Jacobi eigensolver
+    v = [[1.0 if i == j else 0.0 for j in range(3)] for i in range(3)]
+    for _ in range(25):
+        p, q = 0, 1
+        max_off = abs(c[0][1])
+        for i, j in ((0, 2), (1, 2)):
+            if abs(c[i][j]) > max_off:
+                max_off = abs(c[i][j])
+                p, q = i, j
+        if max_off < 1e-11:
+            break
+        diff = c[q][q] - c[p][p]
+        if abs(c[p][q]) < abs(diff) * 1e-18:
+            t = c[p][q] / diff
+        else:
+            phi = diff / (2.0 * c[p][q])
+            t = 1.0 / (abs(phi) + math.sqrt(phi * phi + 1.0))
+            if phi < 0.0:
+                t = -t
+        cs = 1.0 / math.sqrt(1.0 + t * t)
+        sn = t * cs
+        tau = sn / (1.0 + cs)
+        h = t * c[p][q]
+        c[p][p] -= h
+        c[q][q] += h
+        c[p][q] = c[q][p] = 0.0
+        for r in range(3):
+            if r != p and r != q:
+                g_rp = c[r][p]
+                g_rq = c[r][q]
+                c[r][p] = c[p][r] = g_rp - sn * (g_rq + g_rp * tau)
+                c[r][q] = c[q][r] = g_rq + sn * (g_rp - g_rq * tau)
+        for r in range(3):
+            vp = v[r][p]
+            vq = v[r][q]
+            v[r][p] = vp - sn * (vq + vp * tau)
+            v[r][q] = vq + sn * (vp - vq * tau)
+
+    min_idx = min(range(3), key=lambda k: c[k][k])
+    axis = Vector((v[0][min_idx], v[1][min_idx], v[2][min_idx])).normalized()
+    # Point outward from the windmill tower center (0.47, 0.14) toward the sails
+    if axis.dot(mean - Vector((0.47, 0.14, mean.z))) < 0:
+        axis = -axis
+    return axis
+
+
+def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False):
+    """
+    Collects world-transformed faces grouped by material object, returning:
+      dict[mat_name] -> (mat_ref, bmesh_instance)
+    """
+    slices = {}
+    for obj in mesh_objs:
+        me = obj.data
+        if len(me.polygons) == 0:
+            continue
+        # Remove shape keys cleanly soBasis geometry is used
+        if me.shape_keys:
+            obj.shape_key_clear()
+        xw = obj.matrix_world.copy()
+        bm_src = bmesh.new()
+        bm_src.from_mesh(me)
+        bmesh.ops.transform(bm_src, matrix=xw, verts=bm_src.verts)
+        if flatten_center:
+            for v in bm_src.verts:
+                r = math.hypot(v.co.x, v.co.y)
+                if r < 0.34 and 0.214 < v.co.z < 0.36:
+                    t = 0.0 if r <= 0.265 else (r - 0.265) / (0.34 - 0.265)
+                    t = t * t * (3.0 - 2.0 * t)
+                    v.co.z = 0.214 * (1.0 - t) + v.co.z * t
+        bm_src.faces.ensure_lookup_table()
+        mats = list(me.materials)
+        for f in bm_src.faces:
+            mat_ref = mats[f.material_index] if 0 <= f.material_index < len(mats) else None
+            if mat_ref is None and obj.name.startswith("Icosphere"):
+                continue
+            key = mat_ref.name.split(".")[0] if mat_ref else "__default__"
+            if key not in slices:
+                slices[key] = (mat_ref, bmesh.new())
+            bm_dst = slices[key][1]
+            new_vs = [bm_dst.verts.new(v.co) for v in f.verts]
+            try:
+                nf = bm_dst.faces.new(new_vs)
+                nf.smooth = f.smooth
+            except ValueError:
+                pass
+        bm_src.free()
+    for key, (_, bm_dst) in slices.items():
+        bmesh.ops.remove_doubles(bm_dst, verts=bm_dst.verts, dist=1e-4)
+        bmesh.ops.recalc_face_normals(bm_dst, faces=bm_dst.faces)
+    return slices
+
+
+def preclean_and_count_tris(slices, high_poly):
+    """Welds micro-bevels and dissolves coplanar faces before proportional decimation."""
+    tri_counts = {}
+    for key, (_, bm) in slices.items():
+        if high_poly and len(bm.faces) > 600:
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0020)
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7.0), verts=bm.verts, edges=bm.edges)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        tri_counts[key] = len(bm.faces)
+    return tri_counts
+
+
+def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds):
+    """Decimates a single-material bmesh to `target_tris` and bakes rich `Col` vertex colors."""
+    cur_tris = len(bm.faces)
+    if cur_tris == 0:
+        bm.free()
+        return None
+
+    tmp_me = bpy.data.meshes.new(f"_tmp_{key}")
+    bm.to_mesh(tmp_me)
+    bm.free()
+
+    tmp_obj = bpy.data.objects.new(f"_tmp_{key}", tmp_me)
+    bpy.context.scene.collection.objects.link(tmp_obj)
+
+    if cur_tris > target_tris and cur_tris > 32:
+        ratio = max(0.02, min(1.0, target_tris / float(cur_tris)))
+        bpy.context.view_layer.objects.active = tmp_obj
+        mod = tmp_obj.modifiers.new(name="Dec", type='DECIMATE')
+        mod.decimate_type = 'COLLAPSE'
+        mod.ratio = ratio
+        mod.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+        # Intra-material shell weld pass when hundreds of disconnected bricks/shingles cap topological collapse
+        for weld_d in (0.0065, 0.013):
+            rem_tris = len(tmp_obj.data.polygons)
+            if rem_tris <= max(40, int(target_tris * 1.12)):
+                break
+            bm_w = bmesh.new()
+            bm_w.from_mesh(tmp_obj.data)
+            bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=weld_d)
+            bmesh.ops.triangulate(bm_w, faces=bm_w.faces)
+            bm_w.to_mesh(tmp_obj.data)
+            bm_w.free()
+            rem_tris = len(tmp_obj.data.polygons)
+            if rem_tris > target_tris and rem_tris > 32:
+                bpy.context.view_layer.objects.active = tmp_obj
+                mod2 = tmp_obj.modifiers.new(name="Dec2", type='DECIMATE')
+                mod2.decimate_type = 'COLLAPSE'
+                mod2.ratio = max(0.03, min(1.0, target_tris / float(rem_tris)))
+                mod2.use_collapse_triangulate = True
+                bpy.ops.object.modifier_apply(modifier=mod2.name)
+
+    # Split sharp edges (> 44 deg) so stone blocks & low-poly chamfers have crisp normals
+    bm_out = bmesh.new()
+    bm_out.from_mesh(tmp_obj.data)
+    bmesh.ops.triangulate(bm_out, faces=bm_out.faces)
+    sharp_edges = [
+        e for e in bm_out.edges
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(44.0)
+    ]
+    if sharp_edges:
+        bmesh.ops.split_edges(bm_out, edges=sharp_edges)
+    for f in bm_out.faces:
+        f.smooth = True
+    bmesh.ops.recalc_face_normals(bm_out, faces=bm_out.faces)
+
+    main_lin, alt_lin, rough, metal, em_lin, emi, _ = resolve_material_spec(mat_ref)
+    z_min, z_max = z_bounds
+    z_span = max(0.05, z_max - z_min)
+
+    col_layer = bm_out.loops.layers.color.new("Col")
+    for f in bm_out.faces:
+        fnz = f.normal.z
+        for loop in f.loops:
+            co = loop.vert.co
+            nval = 0.5 + 0.5 * noise.noise(co * 18.0 + Vector((3.7, 9.1, 5.3)))
+            nval = max(0.0, min(1.0, nval))
+            ao = 0.89 + 0.13 * max(0.0, min(1.0, (co.z - z_min) / z_span))
+            top_lift = 0.95 + 0.08 * max(0.0, fnz)
+
+            if layer_role in ("tint", "track"):
+                # Neutral white with crisp shingle/fold luminance relief so InstancedMesh.setColorAt stays vivid
+                lum = max(0.82, min(1.0, (0.90 + 0.10 * nval) * top_lift))
+                r, g, b = lum, lum, lum
+            elif layer_role == "glow":
+                # Rich warm candle/torch/kiln hue baked per material
+                r = min(1.0, main_lin[0] * 0.55 + em_lin[0] * 0.65)
+                g = min(1.0, main_lin[1] * 0.55 + em_lin[1] * 0.55)
+                b = min(1.0, main_lin[2] * 0.55 + em_lin[2] * 0.45)
+            else:
+                r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
+                g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)
+                b = main_lin[2] * (1.0 - nval * 0.65) + alt_lin[2] * (nval * 0.65)
+                # Give metallic surfaces (steel/gold/iron) bright directional sheen so they read clearly without heavy IBL
+                if metal >= 0.5:
+                    sheen = 1.06 + 0.20 * max(0.0, fnz)
+                    r, g, b = r * sheen, g * sheen, b * sheen
+                else:
+                    r, g, b = r * ao * top_lift, g * ao * top_lift, b * ao * top_lift
+                r, g, b = min(1.0, r), min(1.0, g), min(1.0, b)
+
+            loop[col_layer] = (r, g, b, 1.0)
+
+    bpy.data.objects.remove(tmp_obj, do_unlink=True)
+    bpy.data.meshes.remove(tmp_me)
+    return bm_out
+
+
+def build_layer_mesh_object(obj_name, bms, export_mat, parent_obj, pivot_bl=None, extras=None):
+    """Combines multiple baked bmeshes into one single-material Blender Mesh object."""
+    merged = bmesh.new()
+    dst_col = merged.loops.layers.color.new("Col")
+    for bm in bms:
+        if bm is None:
+            continue
+        src_col = bm.loops.layers.color.get("Col")
+        vmap = [merged.verts.new(v.co - pivot_bl if pivot_bl else v.co) for v in bm.verts]
+        for f in bm.faces:
+            try:
+                nf = merged.faces.new([vmap[v.index] for v in f.verts])
+                nf.smooth = True
+                if src_col:
+                    for ld, ls in zip(nf.loops, f.loops):
+                        ld[dst_col] = ls[src_col]
+            except ValueError:
+                pass
+        bm.free()
+
+    if len(merged.faces) == 0:
+        merged.free()
+        return None, 0
+
+    me = bpy.data.meshes.new(obj_name)
+    merged.to_mesh(me)
+    tris = len(merged.faces)
+    merged.free()
+    me.materials.append(export_mat)
+
+    obj = bpy.data.objects.new(obj_name, me)
+    if pivot_bl is not None:
+        obj.location = pivot_bl
+        # Preserve exact Three.js Y-up pivot in extras so meshopt quantization bbox transforms never mask it
+        extras = dict(extras or {})
+        extras["pivot"] = [round(pivot_bl.x, 5), round(pivot_bl.z, 5), round(-pivot_bl.y, 5)]
+    if extras:
+        for k, val in extras.items():
+            obj[k] = val
+    obj.parent = parent_obj
+    bpy.context.scene.collection.objects.link(obj)
+    return obj, tris
+
+
+def separate_windmill_rotor_from_fields(mesh_objs):
+    """
+    Splits `Tile_Fields` into (static_tile_bms_dict, rotor_bms_dict, hub_pivot_bl, axis_three).
+    """
+    slices = extract_bmesh_slices_from_objects(mesh_objs, flatten_center=True)
+    rotor_slices = {}
+
+    if "Mat_Sail_Canvas" in slices:
+        rotor_slices["Mat_Sail_Canvas"] = slices.pop("Mat_Sail_Canvas")
+
+    # Also pull any Mat_Wood_Bark connected island that rises above z=0.60 (the 4 wooden sail spars!)
+    if "Mat_Wood_Bark" in slices:
+        mat_ref, bm_wood = slices["Mat_Wood_Bark"]
+        bm_wood.verts.ensure_lookup_table()
+        visited = set()
+        rotor_verts = set()
+        for v in bm_wood.verts:
+            if v.index in visited:
+                continue
+            comp = []
+            stack = [v]
+            visited.add(v.index)
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for e in cur.link_edges:
+                    nv = e.other_vert(cur)
+                    if nv.index not in visited:
+                        visited.add(nv.index)
+                        stack.append(nv)
+            max_z = max(cv.co.z for cv in comp)
+            max_x = max(cv.co.x for cv in comp)
+            if max_z > 0.60 and max_x > 0.16:
+                for cv in comp:
+                    rotor_verts.add(cv.index)
+
+        if rotor_verts:
+            bm_spar = bmesh.new()
+            bm_keep = bmesh.new()
+            for f in bm_wood.faces:
+                dst = bm_spar if any(v.index in rotor_verts for v in f.verts) else bm_keep
+                try:
+                    nf = dst.faces.new([dst.verts.new(v.co) for v in f.verts])
+                    nf.smooth = f.smooth
+                except ValueError:
+                    pass
+            bm_wood.free()
+            bmesh.ops.remove_doubles(bm_spar, verts=bm_spar.verts, dist=1e-4)
+            bmesh.ops.remove_doubles(bm_keep, verts=bm_keep.verts, dist=1e-4)
+            rotor_slices["Mat_Wood_Bark"] = (mat_ref, bm_spar)
+            slices["Mat_Wood_Bark"] = (mat_ref, bm_keep)
+
+    # Compute exact hub pivot & rotor shaft axis from sail vertices
+    sail_coords = []
+    for _, (_, bm_r) in rotor_slices.items():
+        sail_coords.extend([v.co.copy() for v in bm_r.verts])
+
+    if sail_coords:
+        hub_bl = sum(sail_coords, Vector((0.0, 0.0, 0.0))) / len(sail_coords)
+        axis_bl = compute_pca_smallest_axis(sail_coords)
+        # Convert Blender Z-up vector (x, y, z) to Three.js Y-up vector (x, z, -y)
+        axis_three = [round(axis_bl.x, 5), round(axis_bl.z, 5), round(-axis_bl.y, 5)]
+    else:
+        hub_bl = Vector((0.35, 0.084, 0.655))
+        axis_three = [-0.894, 0.0, -0.447]
+
+    return slices, rotor_slices, hub_bl, axis_three
+
+
+def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
+    """Builds one combined raw `.glb` (`raw_pieces.glb` or `raw_tiles.glb`) and returns stats."""
+    # First learn any custom materials from sibling workshop `.blend` files
+    for a in assets:
+        learn_materials_from_blend(a.get("blendPath"))
+
+    # Stage each asset in isolation, then merge into one clean export scene
+    staged_blend_paths = []
+    stats = {}
+
+    for asset in assets:
+        name = asset["name"]
+        src_glb = asset["sourceGlb"]
+        from_kit = asset["fromKit"]
+        target_tris = int(asset["targetTris"])
+
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=src_glb)
+
+        # Collect candidate mesh objects for this asset
+        all_meshes = []
+        flag_meshes = []
+        crown_meshes = []
+
+        for o in list(bpy.data.objects):
+            if o.type != 'MESH':
+                continue
+            oname = o.name
+            if oname.startswith("Icosphere") and len(o.data.materials) == 0:
+                continue
+            if "Smoke" in oname:
+                continue
+            if from_kit:
+                if oname.split(".")[0] != name:
+                    continue
+            if name == "Piece_City" and oname.startswith("City_Flag"):
+                flag_meshes.append(o)
+                continue
+            if name == "Piece_Metropolis" and (
+                oname.startswith("Metro_Astrolabe") or oname.startswith("Metro_Crown")
+            ):
+                crown_meshes.append(o)
+                continue
+            all_meshes.append(o)
+
+        raw_tris = 0
+        for o in all_meshes + flag_meshes + crown_meshes:
+            o.data.calc_loop_triangles()
+            raw_tris += len(o.data.loop_triangles)
+
+        # Compute overall Z bounds for vertical AO gradient
+        zs = [
+            (o.matrix_world @ v.co).z
+            for o in (all_meshes + flag_meshes + crown_meshes)
+            for v in o.data.vertices
+        ]
+        z_bounds = (min(zs), max(zs)) if zs else (0.0, 0.6)
+
+        rotor_slices = {}
+        rotor_hub = None
+        rotor_axis_three = None
+
+        if name == "Tile_Fields":
+            main_slices, rotor_slices, rotor_hub, rotor_axis_three = separate_windmill_rotor_from_fields(all_meshes)
+        else:
+            main_slices = extract_bmesh_slices_from_objects(
+                all_meshes,
+                flatten_center=(name in RESOURCE_CENTER_CLEAR_TILES),
+            )
+
+        flag_slices = extract_bmesh_slices_from_objects(flag_meshes) if flag_meshes else {}
+        crown_slices = extract_bmesh_slices_from_objects(crown_meshes) if crown_meshes else {}
+
+        high_poly = raw_tris > int(target_tris * 1.6)
+        main_counts = preclean_and_count_tris(main_slices, high_poly)
+        flag_counts = preclean_and_count_tris(flag_slices, high_poly)
+        crown_counts = preclean_and_count_tris(crown_slices, high_poly)
+        rotor_counts = preclean_and_count_tris(rotor_slices, high_poly)
+
+        # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
+        sub_budget = 0
+        if flag_counts:
+            sub_budget += min(220, sum(flag_counts.values()))
+        if crown_counts:
+            sub_budget += min(480, sum(crown_counts.values()))
+        if rotor_counts:
+            sub_budget += min(440, sum(rotor_counts.values()))
+
+        main_budget = max(600, target_tris - sub_budget)
+
+        def bake_group(slices_dict, counts_dict, group_budget):
+            by_layer = {"static": [], "tint": [], "glow": [], "track": []}
+            weights = {k: (cnt ** 0.88) for k, cnt in counts_dict.items() if cnt > 0}
+            w_sum = sum(weights.values()) or 1.0
+            total_cur = sum(counts_dict.values())
+            for k, (mat_ref, bm) in slices_dict.items():
+                cnt = counts_dict.get(k, 0)
+                if cnt == 0:
+                    bm.free()
+                    continue
+                role = layer_for_material(name, k)
+                min_floor = 36 if role in ("glow", "track") else 28
+                slot_target = cnt if total_cur <= group_budget else max(min_floor, int(round(group_budget * (weights[k] / w_sum))))
+                baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_bounds)
+                if baked_bm is not None:
+                    by_layer[role].append(baked_bm)
+            return by_layer
+
+        main_baked = bake_group(main_slices, main_counts, main_budget)
+        flag_baked = bake_group(flag_slices, flag_counts, 220) if flag_slices else None
+        crown_baked = bake_group(crown_slices, crown_counts, 480) if crown_slices else None
+        rotor_baked = bake_group(rotor_slices, rotor_counts, 440) if rotor_slices else None
+
+        # Clear scene objects and construct clean export hierarchy for this asset
+        for o in list(bpy.data.objects):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+        mat_static = make_export_material("Mat_Export_Static", roughness=0.68, metallic=0.10)
+        mat_tint = make_export_material("Mat_Export_Tint", roughness=0.42, metallic=0.04)
+        mat_track = make_export_material("Mat_Export_Track", roughness=0.22, metallic=0.30, emissive=(0.12, 0.12, 0.12), emissive_strength=0.35)
+        mat_glow = make_export_material("Mat_Export_Glow", roughness=0.20, metallic=0.00, emissive=(1.0, 0.62, 0.18), emissive_strength=2.2)
+
+        root_empty = bpy.data.objects.new(name, None)
+        bpy.context.scene.collection.objects.link(root_empty)
+
+        out_tris = 0
+        layer_mats = {"static": mat_static, "tint": mat_tint, "glow": mat_glow, "track": mat_track}
+        for role, bms in main_baked.items():
+            if bms:
+                _, t = build_layer_mesh_object(f"{name}__{role}", bms, layer_mats[role], root_empty)
+                out_tris += t
+
+        if flag_baked:
+            flag_pivot = Vector((-0.1050, 0.0100, 0.6715))
+            for role, bms in flag_baked.items():
+                if bms:
+                    _, t = build_layer_mesh_object(f"{name}__flag_{role}", bms, layer_mats[role], root_empty, pivot_bl=flag_pivot)
+                    out_tris += t
+
+        if crown_baked:
+            crown_pivot = Vector((0.0, 0.0, 0.8320))
+            for role, bms in crown_baked.items():
+                if bms:
+                    _, t = build_layer_mesh_object(f"{name}__crown_{role}", bms, layer_mats[role], root_empty, pivot_bl=crown_pivot)
+                    out_tris += t
+
+        if rotor_baked:
+            all_rotor_bms = []
+            for bms in rotor_baked.values():
+                all_rotor_bms.extend(bms)
+            if all_rotor_bms:
+                _, t = build_layer_mesh_object(
+                    f"{name}__rotor",
+                    all_rotor_bms,
+                    mat_static,
+                    root_empty,
+                    pivot_bl=rotor_hub,
+                    extras={"rotorAxis": rotor_axis_three},
+                )
+                out_tris += t
+
+        tmp_blend = os.path.join(os.path.dirname(out_glb_path), f"_stage_{name}.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=tmp_blend)
+        staged_blend_paths.append((name, tmp_blend))
+        stats[name] = {
+            "source": os.path.basename(src_glb) + (" [kit]" if from_kit else ""),
+            "rawTris": raw_tris,
+            "finalTris": out_tris,
+        }
+        print(f"  [{pack_name}] {name}: {raw_tris:,} -> {out_tris:,} tris ({stats[name]['source']})")
+
+    # Assemble all staged root hierarchies into one clean scene and export `.glb`
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, bp in staged_blend_paths:
+        with bpy.data.libraries.load(bp, link=False) as (data_from, data_to):
+            data_to.objects = list(data_from.objects)
+        for obj in data_to.objects:
+            if obj is not None:
+                bpy.context.scene.collection.objects.link(obj)
+
+    bpy.ops.export_scene.gltf(
+        filepath=out_glb_path,
+        export_format='GLB',
+        export_yup=True,
+        export_apply=False,
+        export_texcoords=False,
+        export_normals=True,
+        export_tangents=False,
+        export_materials='EXPORT',
+        export_attributes=True,
+        export_extras=True,
+        export_animations=False,
+        export_lights=False,
+        export_cameras=False,
+    )
+
+    for _, bp in staged_blend_paths:
+        try:
+            os.remove(bp)
+        except OSError:
+            pass
+
+    return stats
+
+
+def main():
+    argv = sys.argv
+    if "--" not in argv:
+        raise SystemExit("Usage: blender --background --python blender_decimate.py -- --config <config.json>")
+    tail = argv[argv.index("--") + 1:]
+    cfg_path = tail[tail.index("--config") + 1]
+    with open(cfg_path, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    all_stats = {}
+    for pack in cfg["packs"]:
+        st = process_pack(pack["name"], pack["assets"], cfg["kitGlb"], pack["rawOutGlb"])
+        all_stats.update(st)
+
+    with open(cfg["statsOutJson"], "w", encoding="utf-8") as f:
+        json.dump(all_stats, f, indent=2, ensure_ascii=False)
+
+
+if __name__ == "__main__":
+    main()

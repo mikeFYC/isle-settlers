@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "scripts": {
+    "build:models": "node scripts/build-models.mjs",
     "build:wasm": "node scripts/build-wasm.mjs",
     "dev": "pnpm build:wasm && pnpm --filter @isle/web dev",
     "build": "pnpm build:wasm && pnpm --filter @isle/web build",
@@ -13,6 +14,10 @@
     "bench": "cargo run --release -p isle-sim --"
   },
   "devDependencies": {
-    "binaryen": "^132.0.0"
+    "@gltf-transform/core": "^4.3.0",
+    "@gltf-transform/extensions": "^4.3.0",
+    "@gltf-transform/functions": "^4.3.0",
+    "binaryen": "^132.0.0",
+    "meshoptimizer": "^0.23.0"
   }
 }

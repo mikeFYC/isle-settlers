@@ -1,0 +1,308 @@
+// Progressive background loader & meshopt dequantizer for sculpted 3D GLB board assets.
+//
+// * Never blocks first paint: `BoardRenderer` boots immediately with lightweight
+//   procedural geometry, then hot-swaps pieces and terrain tiles as packs arrive.
+// * Skips network fetches in `EMBEDDED` single-file mode and fails silently if
+//   offline or if `.glb` files are absent.
+// * Unpacks quantized/interleaved `EXT_meshopt_compression` attributes into pure
+//   32-bit `Float32BufferAttribute` geometries so both WebGPURenderer and WebGL2
+//   `InstancedMesh` pipelines run with zero stride/integer quirks.
+
+import * as THREE from 'three/webgpu';
+import { EMBEDDED } from '../embed';
+
+export interface AssetLayers {
+  static?: THREE.BufferGeometry;
+  tint?: THREE.BufferGeometry;
+  glow?: THREE.BufferGeometry;
+  track?: THREE.BufferGeometry;
+}
+
+export interface CityLayers extends AssetLayers {
+  flagStatic?: THREE.BufferGeometry;
+  flagTint?: THREE.BufferGeometry;
+  flagPivot: [number, number, number];
+}
+
+export interface MetropolisLayers extends AssetLayers {
+  crownStatic?: THREE.BufferGeometry;
+  crownTrack?: THREE.BufferGeometry;
+  crownPivot: [number, number, number];
+}
+
+export interface TileLayers extends AssetLayers {
+  rotor?: THREE.BufferGeometry;
+  rotorPivot?: [number, number, number];
+  rotorAxis?: [number, number, number];
+}
+
+export interface PieceModelSet {
+  settlement: AssetLayers;
+  city: CityLayers;
+  metropolis: MetropolisLayers;
+  knight: AssetLayers;
+  ship: AssetLayers;
+  pirateShip: AssetLayers;
+  robber: AssetLayers;
+  road: AssetLayers;
+}
+
+export interface TileModelSet {
+  tiles: Partial<Record<number, TileLayers>>;
+  harbor?: AssetLayers;
+}
+
+const TILE_NODE_TO_CODE: Record<string, number> = {
+  Tile_Hills: 0,
+  Tile_Forest: 1,
+  Tile_Pasture: 2,
+  Tile_Fields: 3,
+  Tile_Mountains: 4,
+  Tile_Desert: 5,
+  Tile_Gold: 7,
+  Tile_Fog: 8,
+};
+
+let cachedPiecesPromise: Promise<PieceModelSet | null> | null = null;
+let cachedTilesPromise: Promise<TileModelSet | null> | null = null;
+
+function modelUrl(file: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const prefix = base.endsWith('/') ? base : `${base}/`;
+  return `${prefix}models/${file}`;
+}
+
+function asVec3Tuple(raw: unknown, fallback: [number, number, number]): [number, number, number] {
+  if (Array.isArray(raw) && raw.length >= 3 && raw.every((x) => typeof x === 'number' && Number.isFinite(x))) {
+    return [raw[0], raw[1], raw[2]];
+  }
+  return fallback;
+}
+
+/**
+ * Converts a `GLTFLoader` mesh (potentially backed by quantized `Int16`/`Uint8`
+ * `InterleavedBufferAttribute`s) into a standard `Float32BufferAttribute` geometry
+ * in asset-root space, optionally centered on `pivot` for animated sub-parts.
+ */
+function unpackMeshGeometry(mesh: THREE.Mesh, pivot?: [number, number, number]): THREE.BufferGeometry {
+  const src = mesh.geometry;
+  const posAttr = src.getAttribute('position');
+  const normAttr = src.getAttribute('normal');
+  const colAttr = src.getAttribute('color');
+  const count = posAttr.count;
+
+  const positions = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    const o = i * 3;
+    positions[o] = posAttr.getX(i);
+    positions[o + 1] = posAttr.getY(i);
+    positions[o + 2] = posAttr.getZ(i);
+
+    if (normAttr) {
+      normals[o] = normAttr.getX(i);
+      normals[o + 1] = normAttr.getY(i);
+      normals[o + 2] = normAttr.getZ(i);
+    } else {
+      normals[o + 1] = 1;
+    }
+
+    if (colAttr) {
+      colors[o] = colAttr.getX(i);
+      colors[o + 1] = colAttr.getY(i);
+      colors[o + 2] = colAttr.getZ(i);
+    } else {
+      colors[o] = colors[o + 1] = colors[o + 2] = 1;
+    }
+  }
+
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+  if (src.index) {
+    const idxCount = src.index.count;
+    const indices = count > 65535 ? new Uint32Array(idxCount) : new Uint16Array(idxCount);
+    for (let i = 0; i < idxCount; i++) indices[i] = src.index.getX(i);
+    out.setIndex(new THREE.BufferAttribute(indices, 1));
+  }
+
+  mesh.updateMatrix();
+  out.applyMatrix4(mesh.matrix);
+
+  if (pivot) {
+    out.translate(-pivot[0], -pivot[1], -pivot[2]);
+  }
+  if (!normAttr) {
+    out.computeVertexNormals();
+  }
+  out.computeBoundingSphere();
+  return out;
+}
+
+async function fetchAndParseGlb(url: string): Promise<THREE.Group | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const ct = res.headers.get('content-type') ?? '';
+    if (ct.includes('text/html')) return null;
+    const buffer = await res.arrayBuffer();
+    if (buffer.byteLength < 20) return null;
+    // Verify GLB magic ('glTF' = 0x46546C67)
+    const magic = new DataView(buffer).getUint32(0, true);
+    if (magic !== 0x46546c67) return null;
+
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/libs/meshopt_decoder.module.js'),
+    ]);
+    await MeshoptDecoder.ready;
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await loader.parseAsync(buffer, '');
+    return gltf.scene;
+  } catch {
+    return null;
+  }
+}
+
+function readStandardLayers(root: THREE.Object3D): AssetLayers {
+  const layers: AssetLayers = {};
+  for (const child of root.children) {
+    if (!(child as THREE.Mesh).isMesh) continue;
+    const mesh = child as THREE.Mesh;
+    const suffix = child.name.split('__')[1];
+    if (suffix === 'static' || suffix === 'tint' || suffix === 'glow' || suffix === 'track') {
+      layers[suffix] = unpackMeshGeometry(mesh);
+    }
+  }
+  return layers;
+}
+
+function disposeSceneRaw(scene: THREE.Object3D) {
+  scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh) {
+      mesh.geometry?.dispose();
+      const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+      for (const m of mats) m.dispose();
+    }
+  });
+}
+
+export function loadPieceModels(): Promise<PieceModelSet | null> {
+  if (EMBEDDED) return Promise.resolve(null);
+  if (cachedPiecesPromise) return cachedPiecesPromise;
+
+  cachedPiecesPromise = (async () => {
+    const scene = await fetchAndParseGlb(modelUrl('pieces.glb'));
+    if (!scene) return null;
+    try {
+      const byName = new Map<string, THREE.Object3D>();
+      for (const child of scene.children) byName.set(child.name, child);
+
+      const cityRoot = byName.get('Piece_City');
+      const metroRoot = byName.get('Piece_Metropolis');
+      const settleRoot = byName.get('Piece_Settlement');
+      const knightRoot = byName.get('Piece_Knight');
+      const shipRoot = byName.get('Piece_Ship');
+      const pirateRoot = byName.get('Piece_PirateShip');
+      const robberRoot = byName.get('Piece_Robber');
+      const roadRoot = byName.get('Piece_Road');
+
+      if (!cityRoot || !settleRoot || !roadRoot) return null;
+
+      let flagPivot: [number, number, number] = [-0.105, 0.6715, -0.01];
+      let flagStatic: THREE.BufferGeometry | undefined;
+      let flagTint: THREE.BufferGeometry | undefined;
+      for (const ch of cityRoot.children) {
+        if (!(ch as THREE.Mesh).isMesh) continue;
+        const mesh = ch as THREE.Mesh;
+        if (ch.name.endsWith('__flag_static') || ch.name.endsWith('__flag_tint')) {
+          flagPivot = asVec3Tuple(mesh.userData?.pivot, flagPivot);
+          if (ch.name.endsWith('__flag_static')) flagStatic = unpackMeshGeometry(mesh, flagPivot);
+          else flagTint = unpackMeshGeometry(mesh, flagPivot);
+        }
+      }
+
+      let crownPivot: [number, number, number] = [0, 0.832, 0];
+      let crownStatic: THREE.BufferGeometry | undefined;
+      let crownTrack: THREE.BufferGeometry | undefined;
+      if (metroRoot) {
+        for (const ch of metroRoot.children) {
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          if (ch.name.endsWith('__crown_static') || ch.name.endsWith('__crown_track')) {
+            crownPivot = asVec3Tuple(mesh.userData?.pivot, crownPivot);
+            if (ch.name.endsWith('__crown_static')) crownStatic = unpackMeshGeometry(mesh, crownPivot);
+            else crownTrack = unpackMeshGeometry(mesh, crownPivot);
+          }
+        }
+      }
+
+      return {
+        settlement: readStandardLayers(settleRoot),
+        city: { ...readStandardLayers(cityRoot), flagStatic, flagTint, flagPivot },
+        metropolis: {
+          ...(metroRoot ? readStandardLayers(metroRoot) : {}),
+          crownStatic,
+          crownTrack,
+          crownPivot,
+        },
+        knight: knightRoot ? readStandardLayers(knightRoot) : {},
+        ship: shipRoot ? readStandardLayers(shipRoot) : {},
+        pirateShip: pirateRoot ? readStandardLayers(pirateRoot) : {},
+        robber: robberRoot ? readStandardLayers(robberRoot) : {},
+        road: readStandardLayers(roadRoot),
+      };
+    } finally {
+      disposeSceneRaw(scene);
+    }
+  })();
+
+  return cachedPiecesPromise;
+}
+
+export function loadTileModels(): Promise<TileModelSet | null> {
+  if (EMBEDDED) return Promise.resolve(null);
+  if (cachedTilesPromise) return cachedTilesPromise;
+
+  cachedTilesPromise = (async () => {
+    const scene = await fetchAndParseGlb(modelUrl('tiles.glb'));
+    if (!scene) return null;
+    try {
+      const tiles: Partial<Record<number, TileLayers>> = {};
+      let harbor: AssetLayers | undefined;
+
+      for (const root of scene.children) {
+        if (root.name === 'Prop_Harbor') {
+          harbor = readStandardLayers(root);
+          continue;
+        }
+        const code = TILE_NODE_TO_CODE[root.name];
+        if (code === undefined) continue;
+        const entry: TileLayers = readStandardLayers(root);
+        for (const ch of root.children) {
+          if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__rotor')) {
+            const mesh = ch as THREE.Mesh;
+            const pivot = asVec3Tuple(mesh.userData?.pivot, [0.35, 0.655, -0.084]);
+            const axis = asVec3Tuple(mesh.userData?.rotorAxis, [-0.89, -0.19, 0.41]);
+            entry.rotorPivot = pivot;
+            entry.rotorAxis = axis;
+            entry.rotor = unpackMeshGeometry(mesh, pivot);
+          }
+        }
+        tiles[code] = entry;
+      }
+
+      return { tiles, harbor };
+    } finally {
+      disposeSceneRaw(scene);
+    }
+  })();
+
+  return cachedTilesPromise;
+}

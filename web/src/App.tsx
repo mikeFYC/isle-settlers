@@ -3,7 +3,7 @@ import { toggleMute } from './audio/sound';
 import { isColorblindMode, onColorblindChange, toggleColorblindMode } from './board/a11y';
 import type { BoardRenderer, Insets, PickKind } from './board/BoardRenderer';
 import { DailyChallengeModal, SetupAdvisorOverlay } from './components/DailyChallenge';
-import { DiceView, Flights, GameLog, HandBar, PlayerList, SoundToggle, ThemeToggle, TileTooltip } from './components/Hud';
+import { DiceView, Flights, GameLog, HandBar, MotionToggle, PlayerList, SoundToggle, ThemeToggle, TileTooltip } from './components/Hud';
 import { Lobby, randomSeed, type CreateRoom } from './components/Lobby';
 import { MapWorkshopModal } from './components/MapWorkshop';
 import {
@@ -555,6 +555,7 @@ export default function App() {
               </button>
               <LangToggle class="ghost" />
               <ThemeToggle renderer={renderer()} class="ghost" />
+              <MotionToggle renderer={renderer()} class="ghost" />
               <SoundToggle class="ghost" />
               <button
                 class="ghost log-toggle"

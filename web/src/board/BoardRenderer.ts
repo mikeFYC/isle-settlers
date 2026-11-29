@@ -14,6 +14,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY_FLAG, EMPTY, type Topology } from '../engine';
 import { isColorblindMode, onColorblindChange, SEAT_SYMBOLS, setColorblindMode, TERRAIN_SHORT_BADGE } from './a11y';
+import { loadPieceModels, loadTileModels, type AssetLayers, type PieceModelSet, type TileModelSet } from './models';
 import {
   BEACH,
   METROPOLIS_COLORS,
@@ -29,6 +30,57 @@ import {
 export type BoardTheme = 'day' | 'sunset' | 'night';
 
 const THEME_STORAGE_KEY = 'isle.theme';
+const MOTION_STORAGE_KEY = 'isle.motion';
+
+const THEME_GLOW: Record<
+  BoardTheme,
+  { emissive: number; intensity: number; smokeColor: number; smokeEmissive: number; smokeOpacity: number }
+> = {
+  day: { emissive: 0xffa640, intensity: 0.55, smokeColor: 0xf5f1e8, smokeEmissive: 0x2b2824, smokeOpacity: 0.58 },
+  sunset: { emissive: 0xff7b1c, intensity: 3.25, smokeColor: 0xffdfcc, smokeEmissive: 0x6b3b28, smokeOpacity: 0.68 },
+  night: { emissive: 0xff8e24, intensity: 5.6, smokeColor: 0xcbd9eb, smokeEmissive: 0x1f3044, smokeOpacity: 0.54 },
+};
+
+export function readSavedMotion(): boolean {
+  try {
+    const raw = localStorage.getItem(MOTION_STORAGE_KEY);
+    if (raw === '0' || raw === 'off') return false;
+    if (raw === '1' || raw === 'on') return true;
+  } catch {
+    // Ignore storage access errors.
+  }
+  return true;
+}
+
+export function saveMotion(enabled: boolean): void {
+  try {
+    localStorage.setItem(MOTION_STORAGE_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+interface LayeredBatch {
+  static?: THREE.InstancedMesh;
+  tint?: THREE.InstancedMesh;
+  glow?: THREE.InstancedMesh;
+  track?: THREE.InstancedMesh;
+}
+
+interface WindmillSpot {
+  x: number;
+  y: number;
+  z: number;
+  tile: number;
+  phase: number;
+  baseQuat: THREE.Quaternion;
+  axis: THREE.Vector3;
+}
+
+const ECO_ACTIVE_WINDOW_MS = 9500;
+const PRODUCTION_BOOST_MS = 2600;
+const SMOKE_PUFFS_PER_CHIMNEY = 3;
+const smokePuffGeometry = new THREE.IcosahedronGeometry(0.028, 1);
 
 export function readSavedTheme(): BoardTheme {
   try {
@@ -744,8 +796,10 @@ export class BoardRenderer {
 
   private _backend: Backend = 'WebGL2';
   private _theme: BoardTheme = 'day';
+  private _ecoMotion = readSavedMotion();
   private _colorblind = isColorblindMode();
   private readonly unsubColorblind: () => void;
+  private disposed = false;
   private recovering = false;
   private readonly scene = new THREE.Scene();
   private readonly bgColor = new THREE.Color(SKY);
@@ -753,6 +807,27 @@ export class BoardRenderer {
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
   private readonly controls: OrbitControls;
   private readonly board = new THREE.Group();
+  private readonly glbPiecesGroup = new THREE.Group();
+  private readonly glbStaticMaterial: THREE.MeshStandardMaterial;
+  private readonly glbTintMaterial: THREE.MeshStandardMaterial;
+  private readonly glbTrackMaterial: THREE.MeshStandardMaterial;
+  private readonly glbGlowMaterial: THREE.MeshStandardMaterial;
+  private readonly smokeMaterial: THREE.MeshStandardMaterial;
+  private readonly smokePuffs: THREE.InstancedMesh;
+  private pieceModels: PieceModelSet | null = null;
+  private tileModels: TileModelSet | null = null;
+  private glbRoads: LayeredBatch | null = null;
+  private glbSettlements: LayeredBatch | null = null;
+  private glbCities: LayeredBatch | null = null;
+  private glbCityFlags: LayeredBatch | null = null;
+  private glbMetropolises: LayeredBatch | null = null;
+  private glbMetroCrowns: LayeredBatch | null = null;
+  private glbKnights: LayeredBatch | null = null;
+  private glbShips: LayeredBatch | null = null;
+  private windmillRotors: THREE.InstancedMesh | null = null;
+  private windmillSpots: WindmillSpot[] = [];
+  private ecoWakeUntil = 0;
+  private readonly productionBoosts = new Map<number, number>();
   private readonly roads: THREE.InstancedMesh;
   private readonly bridges: THREE.InstancedMesh;
   private readonly camels: THREE.InstancedMesh;
@@ -820,7 +895,7 @@ export class BoardRenderer {
   private barbarianPulseStart = -1e9;
   private buildingPieces = new Map<number, Piece & { city: boolean }>();
   private knightPieces = new Map<number, Piece & { level: number; active: boolean }>();
-  private metropolisPieces: { x: number; z: number; angle: number; track: number }[] = [];
+  private metropolisPieces: { vertex: number; x: number; z: number; angle: number; track: number }[] = [];
   private robberFrom: [number, number] | null = null;
   private robberTo: [number, number] = [0, 0];
   private robberStart = 0;
@@ -856,7 +931,10 @@ export class BoardRenderer {
     this.controls.enablePan = false;
     this.controls.minPolarAngle = 0.15;
     this.controls.maxPolarAngle = 1.2;
-    this.controls.addEventListener('change', () => this.requestRender());
+    this.controls.addEventListener('change', () => {
+      this.wakeEco(4500);
+      this.requestRender();
+    });
 
     this.hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x2d4a3a, 1.3);
     this.scene.add(this.hemiLight);
@@ -885,7 +963,48 @@ export class BoardRenderer {
     this.beach = new THREE.Mesh(new THREE.BufferGeometry(), beachMaterial);
     this.beach.position.y = 0;
     this.beach.receiveShadow = true;
-    this.scene.add(sea, this.beach, this.board);
+    this.scene.add(sea, this.beach, this.board, this.glbPiecesGroup);
+
+    this.glbStaticMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.68,
+      metalness: 0.12,
+    });
+    this.glbTintMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.42,
+      metalness: 0.05,
+    });
+    this.glbTrackMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.24,
+      metalness: 0.28,
+      emissive: 0x222222,
+      emissiveIntensity: 0.42,
+    });
+    this.glbGlowMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.2,
+      metalness: 0.0,
+      emissive: 0xffa640,
+      emissiveIntensity: 0.48,
+    });
+    this.smokeMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf5f1e8,
+      emissive: 0x2b2824,
+      roughness: 0.92,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    });
+    this.smokePuffs = this.instanced(smokePuffGeometry, this.smokeMaterial, MAX_SPOTS * SMOKE_PUFFS_PER_CHIMNEY);
+    this.smokePuffs.castShadow = this.smokePuffs.receiveShadow = false;
+    this.glbPiecesGroup.add(this.smokePuffs);
 
     this.applyTheme(readSavedTheme());
 
@@ -969,6 +1088,12 @@ export class BoardRenderer {
       seaGeometry,
       seaMaterial,
       beachMaterial,
+      this.glbStaticMaterial,
+      this.glbTintMaterial,
+      this.glbTrackMaterial,
+      this.glbGlowMaterial,
+      this.smokeMaterial,
+      this.smokePuffs,
       pieceMaterial,
       camelMaterial,
       goldMaterial,
@@ -1003,6 +1128,23 @@ export class BoardRenderer {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
+    this.wakeEco();
+
+    // Progressive non-blocking 3D asset upgrade: procedural meshes render on frame 1,
+    // then sculpted meshopt `.glb` packs hot-swap seamlessly in the background.
+    void loadPieceModels().then((models) => {
+      if (!models || this.disposed) return;
+      this.applyPieceModels(models);
+    });
+    void loadTileModels().then((models) => {
+      if (!models || this.disposed) return;
+      this.tileModels = models;
+      if (this.lastBoardData && this.topology) {
+        this.updateBoard(this.lastBoardData);
+      }
+      this.wakeEco();
+      this.requestRender();
+    });
   }
 
   get backend(): Backend {
@@ -1013,6 +1155,10 @@ export class BoardRenderer {
     return this._theme;
   }
 
+  get ecoMotion(): boolean {
+    return this._ecoMotion;
+  }
+
   get colorblind(): boolean {
     return this._colorblind;
   }
@@ -1021,7 +1167,35 @@ export class BoardRenderer {
   setTheme(theme: BoardTheme): void {
     this.applyTheme(theme);
     saveTheme(theme);
+    this.wakeEco();
     this.requestRender();
+  }
+
+  /** Enables or disables miniature eco-animations (windmills, flags, smoke, ship swell). */
+  setEcoMotion(enabled: boolean): void {
+    const next = Boolean(enabled);
+    this._ecoMotion = next;
+    saveMotion(next);
+    if (next) this.wakeEco();
+    else this.ecoWakeUntil = 0;
+    this.updatePieces(performance.now());
+    this.requestRender();
+  }
+
+  /** Triggers a lively production burst on tiles that just yielded resources. */
+  pulseProduction(tiles: readonly number[]): void {
+    if (!tiles.length || !this._ecoMotion) return;
+    const now = performance.now();
+    for (const t of tiles) {
+      if (t >= 0) this.productionBoosts.set(t, now);
+    }
+    this.wakeEco();
+    this.requestRender();
+  }
+
+  private wakeEco(durationMs = ECO_ACTIVE_WINDOW_MS): void {
+    if (!this._ecoMotion) return;
+    this.ecoWakeUntil = Math.max(this.ecoWakeUntil, performance.now() + durationMs);
   }
 
   /** Enables or disables colorblind-friendly terrain tags & seat-symbol emblems, queuing one frame. */
@@ -1058,7 +1232,152 @@ export class BoardRenderer {
     this.rimLight.color.setHex(cfg.rimColor);
     this.rimLight.intensity = cfg.rimIntensity;
     this.rimLight.position.set(cfg.rimPos[0], cfg.rimPos[1], cfg.rimPos[2]);
+    const glowCfg = THEME_GLOW[theme];
+    this.glbGlowMaterial.emissive.setHex(glowCfg.emissive);
+    this.glbGlowMaterial.emissiveIntensity = glowCfg.intensity;
+    this.smokeMaterial.color.setHex(glowCfg.smokeColor);
+    this.smokeMaterial.emissive.setHex(glowCfg.smokeEmissive);
+    this.smokeMaterial.opacity = glowCfg.smokeOpacity;
     this.updateFogBounds();
+  }
+
+  private createLayeredBatch(layers: AssetLayers, capacity: number, target: THREE.Object3D, disposables: { dispose(): void }[]): LayeredBatch {
+    const batch: LayeredBatch = {};
+    if (layers.static) {
+      batch.static = this.instanced(layers.static, this.glbStaticMaterial, capacity);
+      target.add(batch.static);
+      disposables.push(batch.static);
+    }
+    if (layers.tint) {
+      batch.tint = this.instanced(layers.tint, this.glbTintMaterial, capacity, true);
+      target.add(batch.tint);
+      disposables.push(batch.tint);
+    }
+    if (layers.track) {
+      batch.track = this.instanced(layers.track, this.glbTrackMaterial, capacity, true);
+      target.add(batch.track);
+      disposables.push(batch.track);
+    }
+    if (layers.glow) {
+      batch.glow = this.instanced(layers.glow, this.glbGlowMaterial, capacity);
+      batch.glow.castShadow = false;
+      target.add(batch.glow);
+      disposables.push(batch.glow);
+    }
+    return batch;
+  }
+
+  private setBatchAt(
+    batch: LayeredBatch | null,
+    index: number,
+    matrix: THREE.Matrix4,
+    colorHelper: THREE.Color,
+    tintHex?: number,
+    trackHex?: number,
+  ) {
+    if (!batch) return;
+    batch.static?.setMatrixAt(index, matrix);
+    if (batch.tint) {
+      batch.tint.setMatrixAt(index, matrix);
+      if (tintHex !== undefined) batch.tint.setColorAt(index, colorHelper.setHex(tintHex));
+    }
+    if (batch.track) {
+      batch.track.setMatrixAt(index, matrix);
+      if (trackHex !== undefined) batch.track.setColorAt(index, colorHelper.setHex(trackHex));
+    }
+    batch.glow?.setMatrixAt(index, matrix);
+  }
+
+  private commitBatch(batch: LayeredBatch | null, count: number) {
+    if (!batch) return;
+    if (batch.static) this.commit(batch.static, count);
+    if (batch.tint) this.commit(batch.tint, count);
+    if (batch.track) this.commit(batch.track, count);
+    if (batch.glow) this.commit(batch.glow, count);
+  }
+
+  private applyPieceModels(models: PieceModelSet): void {
+    this.pieceModels = models;
+    this.glbRoads = this.createLayeredBatch(models.road, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
+    this.glbSettlements = this.createLayeredBatch(models.settlement, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
+    this.glbCities = this.createLayeredBatch(models.city, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
+    if (models.city.flagStatic || models.city.flagTint) {
+      this.glbCityFlags = this.createLayeredBatch(
+        { static: models.city.flagStatic, tint: models.city.flagTint },
+        MAX_SPOTS,
+        this.glbPiecesGroup,
+        this.sceneDisposables,
+      );
+    }
+    if (models.metropolis.static) {
+      this.glbMetropolises = this.createLayeredBatch(models.metropolis, 12, this.glbPiecesGroup, this.sceneDisposables);
+      if (models.metropolis.crownStatic || models.metropolis.crownTrack) {
+        this.glbMetroCrowns = this.createLayeredBatch(
+          { static: models.metropolis.crownStatic, track: models.metropolis.crownTrack },
+          12,
+          this.glbPiecesGroup,
+          this.sceneDisposables,
+        );
+      }
+    }
+    if (models.knight.static) {
+      this.glbKnights = this.createLayeredBatch(models.knight, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
+    }
+    if (models.ship.static) {
+      this.glbShips = this.createLayeredBatch(models.ship, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
+    }
+
+    // Hide procedural piece batches replaced by sculpted GLB layers
+    this.roads.visible = false;
+    this.settlements.visible = false;
+    this.cities.visible = false;
+    if (this.glbMetropolises) this.metropolises.visible = false;
+    if (this.glbKnights) this.knights.visible = false;
+    if (this.glbShips) this.ships.visible = false;
+
+    if (models.robber.static) {
+      this.robber.clear();
+      const rStatic = new THREE.Mesh(models.robber.static, this.glbStaticMaterial);
+      rStatic.castShadow = rStatic.receiveShadow = true;
+      rStatic.rotation.y = Math.PI * 0.42;
+      this.robber.add(rStatic);
+      if (models.robber.glow) {
+        const rGlow = new THREE.Mesh(models.robber.glow, this.glbGlowMaterial);
+        rGlow.rotation.y = Math.PI * 0.42;
+        this.robber.add(rGlow);
+      }
+    }
+
+    if (models.pirateShip.static) {
+      this.pirate.clear();
+      const pStatic = new THREE.Mesh(models.pirateShip.static, this.glbStaticMaterial);
+      pStatic.castShadow = pStatic.receiveShadow = true;
+      this.pirate.add(pStatic);
+      if (models.pirateShip.glow) {
+        const pGlow = new THREE.Mesh(models.pirateShip.glow, this.glbGlowMaterial);
+        this.pirate.add(pGlow);
+      }
+
+      // Upgrade Citadels' approaching black-sail warship with sculpted flagship geometry + crimson warning ring
+      for (const ch of [...this.barbarianShip.children]) {
+        if (ch !== this.barbarianRing) this.barbarianShip.remove(ch);
+      }
+      this.barbarianSailMat.vertexColors = true;
+      this.barbarianSailMat.needsUpdate = true;
+      const bFlagship = new THREE.Mesh(models.pirateShip.static, this.barbarianSailMat);
+      bFlagship.scale.setScalar(1.14);
+      bFlagship.castShadow = bFlagship.receiveShadow = true;
+      this.barbarianShip.add(bFlagship);
+      if (models.pirateShip.glow) {
+        const bGlow = new THREE.Mesh(models.pirateShip.glow, this.glbGlowMaterial);
+        bGlow.scale.setScalar(1.14);
+        this.barbarianShip.add(bGlow);
+      }
+    }
+
+    this.wakeEco();
+    this.updatePieces(performance.now());
+    this.requestRender();
   }
 
   private updateFogBounds(): void {
@@ -1204,26 +1523,87 @@ export class BoardRenderer {
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
     this.board.clear();
+    this.windmillRotors = null;
+    this.windmillSpots = [];
 
-    // Land tiles are raised hexes; sea tiles inside the map are open water,
-    // marked by a faint ring so the sailing grid reads; fog tiles hold a
-    // soft misty pad topped by clouds.
+    const spiceSet = spiceIslands?.length ? new Set(spiceIslands) : undefined;
     const land = [...terrain.keys()].filter((i) => terrain[i] !== SEA_TERRAIN && terrain[i] !== FOG_TERRAIN);
     const sea = [...terrain.keys()].filter((i) => terrain[i] === SEA_TERRAIN);
     const fog = [...terrain.keys()].filter((i) => terrain[i] === FOG_TERRAIN);
-    const tileMaterial = std(0xffffff);
-    const tiles = this.instanced(hexGeometry, tileMaterial, Math.max(1, land.length), true);
-    tiles.castShadow = false;
+
     const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3(1, 1, 1);
+    const p = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
     const color = new THREE.Color();
-    land.forEach((t, i) => {
-      const [x, z] = this.tileXZ[t];
-      tiles.setMatrixAt(i, m.makeTranslation(x, TILE_HEIGHT / 2, z));
-      tiles.setColorAt(i, color.setHex(TERRAIN_COLORS[terrain[t]]));
-    });
-    this.commit(tiles, land.length);
-    this.board.add(tiles);
-    this.disposables.push(tileMaterial, tiles);
+
+    // Partition land tiles: sculpted 3D tiles vs procedural hex fallback (e.g. before tiles.glb arrives or on spice tent tiles)
+    const fallbackLand = land.filter((t) => spiceSet?.has(t) || !this.tileModels?.tiles[terrain[t]]?.static);
+    if (fallbackLand.length) {
+      const tileMaterial = std(0xffffff);
+      const tiles = this.instanced(hexGeometry, tileMaterial, fallbackLand.length, true);
+      tiles.castShadow = false;
+      fallbackLand.forEach((t, i) => {
+        const [x, z] = this.tileXZ[t];
+        tiles.setMatrixAt(i, m.makeTranslation(x, TILE_HEIGHT / 2, z));
+        tiles.setColorAt(i, color.setHex(TERRAIN_COLORS[terrain[t]]));
+      });
+      this.commit(tiles, fallbackLand.length);
+      this.board.add(tiles);
+      this.disposables.push(tileMaterial, tiles);
+    }
+
+    if (this.tileModels) {
+      for (const [codeStr, tileEntry] of Object.entries(this.tileModels.tiles)) {
+        const code = Number(codeStr);
+        if (code === FOG_TERRAIN || !tileEntry?.static) continue;
+        const matching = land.filter((t) => terrain[t] === code && !spiceSet?.has(t));
+        if (!matching.length) continue;
+
+        const batch = this.createLayeredBatch(tileEntry, matching.length, this.board, this.disposables);
+        const rotors =
+          tileEntry.rotor && this.instanced(tileEntry.rotor, this.glbStaticMaterial, matching.length);
+        if (rotors) {
+          this.board.add(rotors);
+          this.disposables.push(rotors);
+          this.windmillRotors = rotors;
+        }
+
+        matching.forEach((t, i) => {
+          const [cx, cz] = this.tileXZ[t];
+          const rand = prng(t * 7919 + code * 3571 + 17);
+          // Fields stay camera-facing (yaw = 0); Hills pick front-facing 60-deg steps so kiln glow stays visible;
+          // other terrains use full 6-way 60-deg hex symmetry for natural variety!
+          const step =
+            code === 3 ? 0 : code === 0 ? [-1, 0, 1][Math.floor(rand() * 3)] : Math.floor(rand() * 6);
+          const yaw = (step * Math.PI) / 3;
+          q.setFromAxisAngle(up, yaw);
+          m.compose(p.set(cx, 0, cz), q, s);
+          this.setBatchAt(batch, i, m, color);
+
+          if (rotors && tileEntry.rotorPivot && tileEntry.rotorAxis) {
+            const piv = new THREE.Vector3(...tileEntry.rotorPivot).applyQuaternion(q);
+            const axis = new THREE.Vector3(...tileEntry.rotorAxis).applyQuaternion(q).normalize();
+            const spot: WindmillSpot = {
+              x: cx + piv.x,
+              y: piv.y,
+              z: cz + piv.z,
+              tile: t,
+              phase: rand() * Math.PI * 2,
+              baseQuat: q.clone(),
+              axis,
+            };
+            this.windmillSpots.push(spot);
+            rotors.setMatrixAt(i, m.compose(p.set(spot.x, spot.y, spot.z), spot.baseQuat, s));
+          }
+        });
+
+        this.commitBatch(batch, matching.length);
+        if (rotors) this.commit(rotors, this.windmillSpots.length);
+      }
+    }
+
     if (sea.length) {
       const ringMaterial = new THREE.MeshBasicMaterial({ color: TERRAIN_COLORS[SEA_TERRAIN], transparent: true, opacity: 0.55, depthWrite: false });
       const rings = this.instanced(seaRingGeometry, ringMaterial, sea.length);
@@ -1234,16 +1614,28 @@ export class BoardRenderer {
       this.disposables.push(ringMaterial, rings);
     }
     if (fog.length) {
-      const fogMaterial = std(TERRAIN_COLORS[FOG_TERRAIN], { transparent: true, opacity: 0.55, roughness: 0.9 });
-      const pads = this.instanced(fogPadGeometry, fogMaterial, fog.length);
-      pads.castShadow = false;
-      fog.forEach((t, i) => pads.setMatrixAt(i, m.makeTranslation(this.tileXZ[t][0], -0.09, this.tileXZ[t][1])));
-      this.commit(pads, fog.length);
-      this.board.add(pads);
-      this.disposables.push(fogMaterial, pads);
+      const fogModel = this.tileModels?.tiles[FOG_TERRAIN];
+      if (fogModel?.static) {
+        const fogBatch = this.createLayeredBatch(fogModel, fog.length, this.board, this.disposables);
+        fog.forEach((t, i) => {
+          const [cx, cz] = this.tileXZ[t];
+          const step = Math.floor(prng(t * 4999 + 83)() * 6);
+          q.setFromAxisAngle(up, (step * Math.PI) / 3);
+          m.compose(p.set(cx, -0.09, cz), q, s);
+          this.setBatchAt(fogBatch, i, m, color);
+        });
+        this.commitBatch(fogBatch, fog.length);
+      } else {
+        const fogMaterial = std(TERRAIN_COLORS[FOG_TERRAIN], { transparent: true, opacity: 0.55, roughness: 0.9 });
+        const pads = this.instanced(fogPadGeometry, fogMaterial, fog.length);
+        pads.castShadow = false;
+        fog.forEach((t, i) => pads.setMatrixAt(i, m.makeTranslation(this.tileXZ[t][0], -0.09, this.tileXZ[t][1])));
+        this.commit(pads, fog.length);
+        this.board.add(pads);
+        this.disposables.push(fogMaterial, pads);
+      }
     }
 
-    const spiceSet = spiceIslands?.length ? new Set(spiceIslands) : undefined;
     this.addDecorations(terrain, spiceSet);
     if (riverEdges?.length) this.addGoldenRiver(riverEdges, terrain);
     this.addTokens(numbers, terrain);
@@ -1252,6 +1644,7 @@ export class BoardRenderer {
     if (pirateLairs?.length) this.addPirateLairs(pirateLairs);
     if (deepShoals?.length) this.addDeepShoals(deepShoals);
     if (spiceIslands?.length) this.addSpiceIslands(spiceIslands);
+    this.wakeEco();
     this.requestRender();
   }
 
@@ -1277,7 +1670,7 @@ export class BoardRenderer {
     this.metropolisPieces = (metropolises ?? []).flatMap((v, track) => {
       if (v === null || v === undefined) return [];
       const [x, z] = this.vertexXZ[v] ?? [0, 0];
-      return [{ x, z, angle: -Math.atan2(z, x), track }];
+      return [{ vertex: v, x, z, angle: -Math.atan2(z, x), track }];
     });
     const nextShips = new Map<number, Piece>();
     (ships ?? []).forEach((owner, e) => {
@@ -1407,6 +1800,7 @@ export class BoardRenderer {
       this.robberStart = -1e9;
     }
     this.robberTo = to;
+    if (animate) this.wakeEco();
     this.updatePieces(performance.now());
     this.requestRender();
   }
@@ -1449,6 +1843,7 @@ export class BoardRenderer {
   }
 
   dispose() {
+    this.disposed = true;
     this.unsubColorblind();
     this.container.removeEventListener('pointermove', this.onPointerMove);
     this.container.removeEventListener('pointerdown', this.onPointerDown);
@@ -1552,6 +1947,8 @@ export class BoardRenderer {
   private onPointerDown = (ev: PointerEvent) => {
     this.pointerDown = { x: ev.clientX, y: ev.clientY, t: performance.now() };
     this.dragging = false;
+    this.wakeEco(6000);
+    this.requestRender();
   };
 
   private onPointerUp = (ev: PointerEvent) => {
@@ -1618,15 +2015,54 @@ export class BoardRenderer {
 
   /** Writes piece matrices for time `now`; returns true while animating. */
   private updatePieces(now: number): boolean {
-    let animating = false;
+    const docVisible = typeof document === 'undefined' || !document.hidden;
+    const ecoActive = this._ecoMotion && docVisible && now < this.ecoWakeUntil;
+    let animating = ecoActive;
+
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
+    const qSub = new THREE.Quaternion();
+    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
+    const piv = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const color = new THREE.Color();
 
-    const place = (mesh: THREE.InstancedMesh, i: number, piece: Piece, y: number) => {
+    // Subtle candle/hearth breathing in sunset/night themes + boost during active resource production
+    let prodFlare = 0;
+    for (const [tile, started] of this.productionBoosts) {
+      const age = now - started;
+      if (age >= PRODUCTION_BOOST_MS) {
+        this.productionBoosts.delete(tile);
+      } else {
+        animating = true;
+        prodFlare = Math.max(prodFlare, Math.sin((age / PRODUCTION_BOOST_MS) * Math.PI));
+      }
+    }
+    const baseGlow = THEME_GLOW[this._theme].intensity;
+    const hearthWave =
+      ecoActive && this._theme !== 'day' ? 1 + 0.065 * Math.sin(now * 0.0042) + 0.035 * Math.sin(now * 0.0097) : 1;
+    this.glbGlowMaterial.emissiveIntensity = baseGlow * hearthWave + prodFlare * 0.75;
+
+    // Spin wheat-field windmill rotors smoothly around their true PCA rotor shaft axis
+    if (this.windmillRotors && this.windmillSpots.length) {
+      s.set(1, 1, 1);
+      this.windmillSpots.forEach((spot, idx) => {
+        const boostStart = this.productionBoosts.get(spot.tile);
+        const boost =
+          boostStart !== undefined && now - boostStart < PRODUCTION_BOOST_MS
+            ? Math.sin(((now - boostStart) / PRODUCTION_BOOST_MS) * Math.PI)
+            : 0;
+        const spin = this._ecoMotion ? now * 0.0011 + spot.phase + boost * 1.9 : spot.phase;
+        qSub.setFromAxisAngle(spot.axis, spin);
+        q.copy(spot.baseQuat).premultiply(qSub);
+        this.windmillRotors!.setMatrixAt(idx, m.compose(p.set(spot.x, spot.y, spot.z), q, s));
+      });
+      this.commit(this.windmillRotors, this.windmillSpots.length);
+    }
+
+    const placeProcedural = (mesh: THREE.InstancedMesh, i: number, piece: Piece, y: number) => {
       const t = Math.min(1, (now - piece.born) / DROP_MS);
       if (t < 1) animating = true;
       const k = Math.max(0.001, easeOutBack(t));
@@ -1638,10 +2074,24 @@ export class BoardRenderer {
     };
 
     let n = 0;
-    for (const piece of this.roadPieces.values()) place(this.roads, n++, piece, TOP + 0.045);
-    this.commit(this.roads, n);
+    for (const piece of this.roadPieces.values()) {
+      if (this.glbRoads) {
+        const tr = Math.min(1, (now - piece.born) / DROP_MS);
+        if (tr < 1) animating = true;
+        const kr = Math.max(0.001, easeOutBack(tr));
+        q.setFromAxisAngle(up, piece.angle);
+        s.set(kr, kr, kr);
+        p.set(piece.x, TOP + (1 - Math.min(1, tr * 1.4)) * 1.1, piece.z);
+        this.setBatchAt(this.glbRoads, n++, m.compose(p, q, s), color, PLAYER_COLORS[piece.owner]);
+      } else {
+        placeProcedural(this.roads, n++, piece, TOP + 0.045);
+      }
+    }
+    if (this.glbRoads) this.commitBatch(this.glbRoads, n);
+    else this.commit(this.roads, n);
+
     let nbr = 0;
-    for (const piece of this.bridgePieces.values()) place(this.bridges, nbr++, piece, TOP);
+    for (const piece of this.bridgePieces.values()) placeProcedural(this.bridges, nbr++, piece, TOP);
     this.commit(this.bridges, nbr);
     let ncm = 0;
     for (const piece of this.camelPieces.values()) {
@@ -1654,93 +2104,249 @@ export class BoardRenderer {
       this.camels.setMatrixAt(ncm++, m.compose(p, q, s));
     }
     this.commit(this.camels, ncm);
+
     let nsh = 0;
-    for (const piece of this.shipPieces.values()) place(this.ships, nsh++, piece, WATER);
-    this.commit(this.ships, nsh);
+    for (const [edgeId, piece] of this.shipPieces) {
+      const ts = Math.min(1, (now - piece.born) / DROP_MS);
+      if (ts < 1) animating = true;
+      const ks = Math.max(0.001, easeOutBack(ts));
+      const phase = edgeId * 1.37;
+      const bob = ecoActive ? Math.sin(now * 0.0023 + phase) * 0.011 : 0;
+      const roll = ecoActive ? Math.sin(now * 0.0021 + phase * 1.3) * 0.045 : 0;
+      const pitch = ecoActive ? Math.cos(now * 0.0018 + phase * 0.7) * 0.024 : 0;
+      euler.set(roll, piece.angle, pitch);
+      q.setFromEuler(euler);
+      s.set(ks, ks, ks);
+      p.set(piece.x, WATER + bob + (1 - Math.min(1, ts * 1.4)) * 1.1, piece.z);
+      m.compose(p, q, s);
+      if (this.glbShips) {
+        this.setBatchAt(this.glbShips, nsh++, m, color, PLAYER_COLORS[piece.owner]);
+      } else {
+        this.ships.setMatrixAt(nsh, m);
+        this.ships.setColorAt(nsh, color.setHex(PLAYER_COLORS[piece.owner]));
+        nsh++;
+      }
+    }
+    if (this.glbShips) this.commitBatch(this.glbShips, nsh);
+    else this.commit(this.ships, nsh);
+
     if (this.pirateTo) {
       const tp = Math.min(1, (now - this.pirateStart) / ROBBER_MS);
       const from = this.pirateFrom ?? this.pirateTo;
       const ep = easeInOut(tp);
+      const swell = ecoActive ? Math.sin(now * 0.0022 + 0.8) * 0.014 : 0;
       this.pirate.position.set(
         from[0] + (this.pirateTo[0] - from[0]) * ep,
-        WATER + Math.sin(Math.PI * tp) * 0.25,
+        WATER + swell + Math.sin(Math.PI * tp) * 0.25,
         from[1] + (this.pirateTo[1] - from[1]) * ep,
       );
-      this.pirate.rotation.y = 0.6;
+      this.pirate.rotation.set(
+        ecoActive ? Math.sin(now * 0.0019) * 0.04 : 0,
+        0.6,
+        ecoActive ? Math.cos(now * 0.0016) * 0.025 : 0,
+      );
       if (tp < 1) animating = true;
     }
     if (this.barbarianTo) {
       const tb = Math.min(1, (now - this.barbarianStart) / ROBBER_MS);
       const from = this.barbarianFrom ?? this.barbarianTo;
       const eb = easeInOut(tb);
+      const bSwell = ecoActive ? Math.sin(now * 0.002 + 2.1) * 0.015 : 0;
       this.barbarianShip.position.set(
         from[0] + (this.barbarianTo[0] - from[0]) * eb,
-        WATER + Math.sin(Math.PI * tb) * 0.18,
+        WATER + bSwell + Math.sin(Math.PI * tb) * 0.18,
         from[1] + (this.barbarianTo[1] - from[1]) * eb,
       );
-      this.barbarianShip.rotation.y = this.barbarianYaw;
+      this.barbarianShip.rotation.set(
+        ecoActive ? Math.sin(now * 0.0018 + 1.1) * 0.038 : 0,
+        this.barbarianYaw,
+        0,
+      );
       if (tb < 1) animating = true;
 
+      const usingGlbPirate = Boolean(this.pieceModels?.pirateShip.static);
       if (this.barbarianWarning) {
         const elapsed = now - this.barbarianPulseStart;
         const pulsing = elapsed >= 0 && elapsed < BARBARIAN_PULSE_MS;
         if (pulsing) animating = true;
         const wave = pulsing ? 0.5 + 0.5 * Math.sin((elapsed / BARBARIAN_PULSE_MS) * Math.PI * 6 - Math.PI / 2) : 0.75;
-        this.barbarianSailMat.color.setHex(0x3b1218);
+        this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xc89a9e : 0x3b1218);
         this.barbarianSailMat.emissive.setHex(0x8f141c);
-        this.barbarianSailMat.emissiveIntensity = 0.45 + 0.55 * wave;
+        this.barbarianSailMat.emissiveIntensity = 0.42 + 0.52 * wave;
         this.barbarianGlowMat.emissiveIntensity = 0.8 + 0.7 * wave;
         this.barbarianRing.visible = true;
         const rs = 0.94 + 0.22 * wave;
         this.barbarianRing.scale.set(rs, 1, rs);
         this.barbarianRingMat.opacity = 0.38 + 0.44 * wave;
       } else {
-        this.barbarianSailMat.color.setHex(0x221c24);
+        this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xb8b2be : 0x221c24);
         this.barbarianSailMat.emissive.setHex(0x000000);
         this.barbarianSailMat.emissiveIntensity = 0;
         this.barbarianGlowMat.emissiveIntensity = 0.35;
         this.barbarianRing.visible = false;
       }
     }
+
+    const metroByVertex = new Map<number, number>();
+    for (const metro of this.metropolisPieces) metroByVertex.set(metro.vertex, metro.track);
+
     let ns = 0;
     let nc = 0;
-    for (const piece of this.buildingPieces.values()) {
-      if (piece.city) place(this.cities, nc++, piece, TOP);
-      else place(this.settlements, ns++, piece, TOP);
+    let nmGlb = 0;
+    let nSmoke = 0;
+    const flagPivot = this.pieceModels?.city.flagPivot ?? [-0.165, 0.6715, -0.005];
+    const crownPivot = this.pieceModels?.metropolis.crownPivot ?? [0, 0.832, 0];
+
+    const emitChimneySmoke = (bx: number, by: number, bz: number, bQuat: THREE.Quaternion, kb: number, lx: number, ly: number, lz: number, seed: number) => {
+      if (!this._ecoMotion || !this.pieceModels || kb < 0.85) return;
+      piv.set(lx * kb, ly * kb, lz * kb).applyQuaternion(bQuat);
+      const ox = bx + piv.x;
+      const oy = by + piv.y;
+      const oz = bz + piv.z;
+      for (let sp = 0; sp < SMOKE_PUFFS_PER_CHIMNEY; sp++) {
+        if (nSmoke >= MAX_SPOTS * SMOKE_PUFFS_PER_CHIMNEY) break;
+        const cycle = ecoActive ? ((now * 0.00031 + seed * 0.19 + sp / SMOKE_PUFFS_PER_CHIMNEY) % 1) : (sp + 0.35) / SMOKE_PUFFS_PER_CHIMNEY;
+        const bell = Math.sin(Math.PI * cycle);
+        const puffScale = (0.45 + 0.75 * bell) * kb * (ecoActive ? 1 : 0.65);
+        const driftX = Math.sin(cycle * 4.2 + seed) * 0.026 + cycle * 0.032;
+        const driftZ = Math.cos(cycle * 3.6 + seed * 1.4) * 0.022 - cycle * 0.018;
+        qSub.identity();
+        s.set(puffScale, puffScale * 0.86, puffScale);
+        p.set(ox + driftX, oy + 0.018 + cycle * 0.145, oz + driftZ);
+        this.smokePuffs.setMatrixAt(nSmoke++, m.compose(p, qSub, s));
+      }
+    };
+
+    for (const [vtx, piece] of this.buildingPieces) {
+      const tb = Math.min(1, (now - piece.born) / DROP_MS);
+      if (tb < 1) animating = true;
+      const kb = Math.max(0.001, easeOutBack(tb));
+      const dropY = (1 - Math.min(1, tb * 1.4)) * 1.2;
+      const ownerHex = PLAYER_COLORS[piece.owner];
+
+      if (piece.city) {
+        const metroTrack = metroByVertex.get(vtx);
+        if (metroTrack !== undefined && this.glbMetropolises) {
+          const yaw = piece.angle + Math.PI / 2;
+          q.setFromAxisAngle(up, yaw);
+          s.set(kb, kb, kb);
+          p.set(piece.x, TOP + dropY, piece.z);
+          const trackHex = METROPOLIS_COLORS[metroTrack] ?? 0xffca3a;
+          this.setBatchAt(this.glbMetropolises, nmGlb, m.compose(p, q, s), color, ownerHex, trackHex);
+          if (this.glbMetroCrowns) {
+            const bobY = ecoActive ? Math.sin(now * 0.0024 + vtx) * 0.014 : 0;
+            piv.set(crownPivot[0] * kb, (crownPivot[1] + bobY) * kb, crownPivot[2] * kb).applyQuaternion(q);
+            const spinYaw = yaw + (this._ecoMotion ? now * 0.00085 + vtx * 0.5 : vtx * 0.5);
+            qSub.setFromAxisAngle(up, spinYaw);
+            p.set(piece.x + piv.x, TOP + dropY + piv.y, piece.z + piv.z);
+            this.setBatchAt(this.glbMetroCrowns, nmGlb, m.compose(p, qSub, s), color, undefined, trackHex);
+          }
+          nmGlb++;
+        } else if (this.glbCities) {
+          const yaw = piece.angle + Math.PI / 2;
+          q.setFromAxisAngle(up, yaw);
+          s.set(kb, kb, kb);
+          p.set(piece.x, TOP + dropY, piece.z);
+          this.setBatchAt(this.glbCities, nc, m.compose(p, q, s), color, ownerHex);
+          if (this.glbCityFlags) {
+            piv.set(flagPivot[0] * kb, flagPivot[1] * kb, flagPivot[2] * kb).applyQuaternion(q);
+            const waveYaw = ecoActive ? Math.sin(now * 0.0046 + vtx * 1.7) * 0.19 : 0;
+            const waveRoll = ecoActive ? Math.cos(now * 0.0062 + vtx * 1.1) * 0.06 : 0;
+            euler.set(0, yaw + waveYaw, waveRoll);
+            qSub.setFromEuler(euler);
+            p.set(piece.x + piv.x, TOP + dropY + piv.y, piece.z + piv.z);
+            this.setBatchAt(this.glbCityFlags, nc, m.compose(p, qSub, s), color, ownerHex);
+          }
+          emitChimneySmoke(piece.x, TOP + dropY, piece.z, q, kb, -0.005, 0.492, -0.075, vtx + 11);
+          nc++;
+        } else {
+          placeProcedural(this.cities, nc++, piece, TOP);
+        }
+      } else if (this.glbSettlements) {
+        const yaw = piece.angle + Math.PI / 2;
+        q.setFromAxisAngle(up, yaw);
+        s.set(kb, kb, kb);
+        p.set(piece.x, TOP + dropY, piece.z);
+        this.setBatchAt(this.glbSettlements, ns++, m.compose(p, q, s), color, ownerHex);
+        emitChimneySmoke(piece.x, TOP + dropY, piece.z, q, kb, -0.121, 0.392, -0.026, vtx + 3);
+      } else {
+        placeProcedural(this.settlements, ns++, piece, TOP);
+      }
     }
-    this.commit(this.settlements, ns);
-    this.commit(this.cities, nc);
+
+    if (this.glbSettlements) this.commitBatch(this.glbSettlements, ns);
+    else this.commit(this.settlements, ns);
+    if (this.glbCities) {
+      this.commitBatch(this.glbCities, nc);
+      this.commitBatch(this.glbCityFlags, nc);
+    } else {
+      this.commit(this.cities, nc);
+    }
+    this.commit(this.smokePuffs, nSmoke);
 
     let nk = 0;
     let nb = 0;
-    for (const k of this.knightPieces.values()) {
+    for (const [vtx, k] of this.knightPieces) {
       const tk = Math.min(1, (now - k.born) / DROP_MS);
       if (tk < 1) animating = true;
       const rankScale = 0.88 + 0.16 * k.level;
       const sc = Math.max(0.001, easeOutBack(tk)) * rankScale;
-      q.setFromAxisAngle(up, k.angle);
-      s.set(sc, sc, sc);
-      p.set(k.x, TOP + (1 - Math.min(1, tk * 1.4)) * 1.1, k.z);
-      this.knights.setMatrixAt(nk, m.compose(p, q, s));
-      this.knights.setColorAt(nk, color.setHex(PLAYER_COLORS[k.owner]));
-      nk++;
+      const scanYaw = ecoActive && k.active ? Math.sin(now * 0.0022 + vtx) * 0.065 : 0;
+      const poiseY = ecoActive && k.active ? 1 + Math.sin(now * 0.0031 + vtx * 0.7) * 0.018 : 1;
+      q.setFromAxisAngle(up, k.angle + scanYaw);
+      s.set(sc, sc * poiseY, sc);
+      const dropY = (1 - Math.min(1, tk * 1.4)) * 1.1;
+      p.set(k.x, TOP + dropY, k.z);
+      m.compose(p, q, s);
+      if (this.glbKnights) {
+        this.setBatchAt(this.glbKnights, nk++, m, color, PLAYER_COLORS[k.owner]);
+      } else {
+        this.knights.setMatrixAt(nk, m);
+        this.knights.setColorAt(nk, color.setHex(PLAYER_COLORS[k.owner]));
+        nk++;
+      }
       if (k.active) {
+        const bannerScale = this.glbKnights ? sc * 1.16 : sc;
+        s.set(bannerScale, bannerScale, bannerScale);
+        p.set(k.x, TOP + dropY, k.z);
         this.knightBanners.setMatrixAt(nb++, m.compose(p, q, s));
       }
     }
-    this.commit(this.knights, nk);
+    if (this.glbKnights) this.commitBatch(this.glbKnights, nk);
+    else this.commit(this.knights, nk);
     this.commit(this.knightBanners, nb);
 
-    let nm = 0;
-    for (const metro of this.metropolisPieces) {
-      q.setFromAxisAngle(up, metro.angle);
-      s.set(1, 1, 1);
-      p.set(metro.x, TOP, metro.z);
-      this.metropolises.setMatrixAt(nm, m.compose(p, q, s));
-      this.metropolises.setColorAt(nm, color.setHex(METROPOLIS_COLORS[metro.track] ?? 0xffca3a));
-      nm++;
+    if (this.glbMetropolises) {
+      // Also render any standalone metropolis entry whose vertex was not in buildingPieces
+      for (const metro of this.metropolisPieces) {
+        if (this.buildingPieces.get(metro.vertex)?.city) continue;
+        const yaw = metro.angle + Math.PI / 2;
+        q.setFromAxisAngle(up, yaw);
+        s.set(1, 1, 1);
+        p.set(metro.x, TOP, metro.z);
+        const trackHex = METROPOLIS_COLORS[metro.track] ?? 0xffca3a;
+        this.setBatchAt(this.glbMetropolises, nmGlb, m.compose(p, q, s), color, trackHex, trackHex);
+        if (this.glbMetroCrowns) {
+          piv.set(crownPivot[0], crownPivot[1], crownPivot[2]).applyQuaternion(q);
+          p.set(metro.x + piv.x, TOP + piv.y, metro.z + piv.z);
+          this.setBatchAt(this.glbMetroCrowns, nmGlb, m.compose(p, q, s), color, undefined, trackHex);
+        }
+        nmGlb++;
+      }
+      this.commitBatch(this.glbMetropolises, nmGlb);
+      this.commitBatch(this.glbMetroCrowns, nmGlb);
+    } else {
+      let nm = 0;
+      for (const metro of this.metropolisPieces) {
+        q.setFromAxisAngle(up, metro.angle);
+        s.set(1, 1, 1);
+        p.set(metro.x, TOP, metro.z);
+        this.metropolises.setMatrixAt(nm, m.compose(p, q, s));
+        this.metropolises.setColorAt(nm, color.setHex(METROPOLIS_COLORS[metro.track] ?? 0xffca3a));
+        nm++;
+      }
+      this.commit(this.metropolises, nm);
     }
-    this.commit(this.metropolises, nm);
 
     if (!this._colorblind) {
       this.seatEmblems.visible = false;
@@ -1764,14 +2370,13 @@ export class BoardRenderer {
         ei++;
       };
 
-      for (const piece of this.buildingPieces.values()) {
+      const sculptedPieces = Boolean(this.pieceModels);
+      for (const [vtx, piece] of this.buildingPieces) {
         const tb = Math.min(1, (now - piece.born) / DROP_MS);
         const kb = Math.max(0.001, easeOutBack(tb));
         const dropY = (1 - Math.min(1, tb * 1.4)) * 1.2;
-        const hasMetro =
-          piece.city &&
-          this.metropolisPieces.some((mp) => Math.abs(mp.x - piece.x) < 1e-3 && Math.abs(mp.z - piece.z) < 1e-3);
-        const baseOffset = hasMetro ? 0.92 : piece.city ? 0.65 : 0.5;
+        const hasMetro = piece.city && metroByVertex.has(vtx);
+        const baseOffset = hasMetro ? (sculptedPieces ? 1.02 : 0.92) : piece.city ? (sculptedPieces ? 0.82 : 0.65) : sculptedPieces ? 0.56 : 0.5;
         placeEmblem(piece.owner, piece.x, TOP + baseOffset + dropY, piece.z, 0.34 * kb);
       }
 
@@ -1780,7 +2385,7 @@ export class BoardRenderer {
         const kk = Math.max(0.001, easeOutBack(tk));
         const rankScale = 0.88 + 0.16 * k.level;
         const dropY = (1 - Math.min(1, tk * 1.4)) * 1.1;
-        const topH = (k.active ? 0.62 : 0.48) * rankScale + 0.15;
+        const topH = (k.active ? (sculptedPieces ? 0.72 : 0.62) : sculptedPieces ? 0.6 : 0.48) * rankScale + 0.15;
         placeEmblem(k.owner, k.x, TOP + topH + dropY, k.z, 0.32 * kk);
       }
 
@@ -1864,7 +2469,11 @@ export class BoardRenderer {
     const up = new THREE.Vector3(0, 1, 0);
 
     for (const [code, deco] of Object.entries(DECORATIONS)) {
-      const tilesOfType = [...terrain.keys()].filter((i) => terrain[i] === Number(code));
+      const numCode = Number(code);
+      const hasSculptedTile = Boolean(this.tileModels?.tiles[numCode]?.static);
+      const tilesOfType = [...terrain.keys()].filter(
+        (i) => terrain[i] === numCode && (!hasSculptedTile || Boolean(spiceSet?.has(i))),
+      );
       const capacity = tilesOfType.length * deco.count;
       if (capacity === 0) continue;
       const mesh = this.instanced(deco.geometry, deco.material, capacity);
@@ -1976,7 +2585,9 @@ export class BoardRenderer {
       this.disposables.push(bendBanks, bendWaters);
     }
 
-    const deserts = [...terrain.keys()].filter((t) => terrain[t] === DESERT_TERRAIN);
+    const deserts = this.tileModels?.tiles[DESERT_TERRAIN]?.static
+      ? []
+      : [...terrain.keys()].filter((t) => terrain[t] === DESERT_TERRAIN);
     if (deserts.length) {
       const trunkMat = std(0x7a4e2b, { roughness: 0.82 });
       const crownMat = std(0x2a8a46, { roughness: 0.68 });
@@ -2058,17 +2669,53 @@ export class BoardRenderer {
 
   private addHarbors(harbors: number[]) {
     if (!harbors.length || !this.topology) return;
-    const plankMaterial = std(0x8a5a35);
-    const planks = this.instanced(new THREE.BoxGeometry(1, 0.055, 0.11), plankMaterial, Math.max(1, harbors.length * 2));
-    const docks = this.instanced(new THREE.BoxGeometry(0.38, 0.09, 0.38), plankMaterial, Math.max(1, harbors.length));
-    this.disposables.push(plankMaterial, planks, docks, planks.geometry, docks.geometry);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color();
     const topology = this.topology;
     const ev = topology.edgeVertices;
+
+    const harborModel = this.tileModels?.harbor;
+    if (harborModel?.static) {
+      const batch = this.createLayeredBatch(harborModel, harbors.length, this.board, this.disposables);
+      let nProps = 0;
+      s.set(1, 1, 1);
+      harbors.forEach((code, slot) => {
+        if (slot >= topology.harborEdges.length) return;
+        const e = topology.harborEdges[slot];
+        if (2 * e + 1 >= ev.length) return;
+        const [ox, oz] = this.harborOut[slot] ?? [0, 0];
+        if (ox === 0 && oz === 0) return;
+        const a = this.vertexXZ[ev[2 * e]];
+        const b = this.vertexXZ[ev[2 * e + 1]];
+        if (!a || !b) return;
+        const mx = (a[0] + b[0]) / 2;
+        const mz = (a[1] + b[1]) / 2;
+        const dock: [number, number] = [mx + ox * 0.52, mz + oz * 0.52];
+        // Local +Z walkway bridges inward (-ox, -oz) up onto the coastal hex rim; lantern pier head faces seaward
+        q.setFromAxisAngle(up, Math.atan2(-ox, -oz));
+        this.setBatchAt(batch, nProps++, m.compose(p.set(dock[0], -0.045, dock[1]), q, s), color);
+
+        let tex = this.harborTextures.get(code);
+        if (!tex) this.harborTextures.set(code, (tex = harborTexture(code)));
+        const mat = new THREE.SpriteMaterial({ map: tex, depthTest: true });
+        const label = new THREE.Sprite(mat);
+        label.scale.set(0.68, 0.68, 1);
+        label.position.set(dock[0], 0.72, dock[1]);
+        this.board.add(label);
+        this.disposables.push(mat);
+      });
+      this.commitBatch(batch, nProps);
+      return;
+    }
+
+    const plankMaterial = std(0x8a5a35);
+    const planks = this.instanced(new THREE.BoxGeometry(1, 0.055, 0.11), plankMaterial, Math.max(1, harbors.length * 2));
+    const docks = this.instanced(new THREE.BoxGeometry(0.38, 0.09, 0.38), plankMaterial, Math.max(1, harbors.length));
+    this.disposables.push(plankMaterial, planks, docks, planks.geometry, docks.geometry);
 
     let nDocks = 0;
     let nPlanks = 0;

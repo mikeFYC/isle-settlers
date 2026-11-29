@@ -832,6 +832,42 @@ export function ThemeToggle(props: { renderer?: BoardRenderer; class?: string })
   );
 }
 
+function initialMotion(): boolean {
+  try {
+    const v = localStorage.getItem('isle.motion');
+    if (v === '0' || v === 'off') return false;
+  } catch {
+    // ignore blocked storage
+  }
+  return true;
+}
+
+/** Toggles miniature eco-animations (windmill sails, city flags, chimney smoke, ship swell). */
+export function MotionToggle(props: { renderer?: BoardRenderer; class?: string }) {
+  const [motion, setMotionState] = createSignal<boolean>(initialMotion());
+  const toggle = () => {
+    const next = !motion();
+    setMotionState(next);
+    try {
+      localStorage.setItem('isle.motion', next ? '1' : '0');
+    } catch {
+      // ignore blocked storage
+    }
+    props.renderer?.setEcoMotion(next);
+  };
+  return (
+    <button
+      type="button"
+      class={props.class ?? 'ghost'}
+      aria-pressed={motion()}
+      title={motion() ? '微缩生态动效已开启（风车/战旗/炊烟/海浪），空闲自动休眠省电；点击切换静景' : '当前为静景模式，点击开启微缩生态动效'}
+      onClick={toggle}
+    >
+      {motion() ? t('动效', 'Motion') : t('静景', 'Still')}
+    </button>
+  );
+}
+
 /** Mute / unmute button synced with the procedural Web Audio synthesizer. */
 export function SoundToggle(props: { class?: string }) {
   const [muted, setMutedState] = createSignal(isMuted());
