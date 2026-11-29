@@ -2545,6 +2545,8 @@ export class BoardRenderer {
       TOP + Math.sin(Math.PI * t) * 0.9,
       from[1] + (this.robberTo[1] - from[1]) * e,
     );
+    this.robber.rotation.y = ecoActive ? Math.sin(now * 0.0021) * 0.095 : 0;
+    this.robber.scale.set(1, ecoActive ? 1 + Math.sin(now * 0.0031) * 0.018 : 1, 1);
     if (t < 1) animating = true;
     return animating;
   }

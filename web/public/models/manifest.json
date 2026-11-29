@@ -4,14 +4,14 @@
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 489644
+      "bytes": 489688
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 712160
+      "bytes": 711368
     }
   },
-  "totalBytes": 1201804,
+  "totalBytes": 1201056,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -46,7 +46,7 @@
     "Piece_Robber": {
       "source": "Piece_Robber.glb",
       "rawTris": 38368,
-      "finalTris": 2446
+      "finalTris": 2449
     },
     "Piece_Road": {
       "source": "Piece_Road.glb",
@@ -60,7 +60,7 @@
     },
     "Tile_Fields": {
       "source": "Tile_Fields.glb",
-      "rawTris": 44476,
+      "rawTris": 43676,
       "finalTris": 4094
     },
     "Tile_Forest": {
@@ -85,8 +85,8 @@
     },
     "Tile_Gold": {
       "source": "Tile_Gold.glb",
-      "rawTris": 42538,
-      "finalTris": 3943
+      "rawTris": 42618,
+      "finalTris": 3944
     },
     "Tile_Fog": {
       "source": "Tile_Fog.glb",
@@ -95,8 +95,8 @@
     },
     "Prop_Harbor": {
       "source": "Prop_Harbor.glb",
-      "rawTris": 35426,
-      "finalTris": 2956
+      "rawTris": 36130,
+      "finalTris": 2987
     }
   }
 }
