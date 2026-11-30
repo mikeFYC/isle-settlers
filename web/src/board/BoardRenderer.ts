@@ -18,6 +18,7 @@ import {
   loadPieceModels,
   loadTileModels,
   type AssetLayers,
+  type BarbarianOarMount,
   type PieceModelSet,
   type SheepArcSpec,
   type TileModelSet,
@@ -118,6 +119,7 @@ interface LayeredBatch {
   coolglow?: THREE.InstancedMesh;
   track?: THREE.InstancedMesh;
   veil?: THREE.InstancedMesh;
+  beam?: THREE.InstancedMesh;
 }
 
 interface RotorSpot {
@@ -154,6 +156,70 @@ interface ShoalFishSpot {
   zApex: number;
   restS: number;
   isGold: boolean;
+}
+
+interface DiceAnimSpec {
+  mesh: THREE.Mesh;
+  fromX: number;
+  fromZ: number;
+  toX: number;
+  toZ: number;
+  qRest: THREE.Quaternion;
+  spinAxis1: THREE.Vector3;
+  spinAxis2: THREE.Vector3;
+  tiltAxis: THREE.Vector3;
+  delayMs: number;
+}
+
+interface ResourceBurstInstance {
+  resource: number;
+  fromX: number;
+  fromZ: number;
+  toX: number;
+  toZ: number;
+  startMs: number;
+  spinSpeed: number;
+  yaw0: number;
+  arcHeight: number;
+}
+
+const DICE_ROLL_MS = 850;
+const DICE_HOLD_MS = 1150;
+const DICE_FADE_MS = 280;
+const RESOURCE_BURST_MS = 1060;
+const RESOURCE_BURST_CAP = 48;
+
+function smooth01(x: number): number {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+}
+
+/** Exact Three.js Y-up quaternion bringing canonical `Prop_DiceSet` face `1..6` straight to `+Y`. */
+function dieFaceUpQuat(face: number, yawRad: number): THREE.Quaternion {
+  const qFace = new THREE.Quaternion();
+  const halfPi = Math.PI / 2;
+  switch (face) {
+    case 1:
+      qFace.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+      break;
+    case 2:
+      qFace.setFromAxisAngle(new THREE.Vector3(1, 0, 0), halfPi);
+      break;
+    case 3:
+      qFace.setFromAxisAngle(new THREE.Vector3(0, 0, 1), halfPi);
+      break;
+    case 4:
+      qFace.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -halfPi);
+      break;
+    case 5:
+      qFace.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -halfPi);
+      break;
+    default:
+      qFace.identity();
+      break;
+  }
+  const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawRad);
+  return qYaw.multiply(qFace);
 }
 
 interface HarborBannerSpot {
@@ -951,7 +1017,23 @@ export class BoardRenderer {
   private glbMetropolises: LayeredBatch | null = null;
   private glbMetroCrowns: LayeredBatch | null = null;
   private glbKnights: LayeredBatch | null = null;
+  private glbKnightBanners: LayeredBatch | null = null;
+  private glbKnightBannerFlags: LayeredBatch | null = null;
+  private glbKnightCrowns: LayeredBatch | null = null;
   private glbShips: LayeredBatch | null = null;
+  private glbResourceBundles: (LayeredBatch | null)[] = [null, null, null, null, null];
+  private activeResourceBursts: ResourceBurstInstance[] = [];
+  private readonly diceGroup = new THREE.Group();
+  private readonly diceMaterial: THREE.MeshStandardMaterial;
+  private dieIvoryMesh: THREE.Mesh | null = null;
+  private dieCrimsonMesh: THREE.Mesh | null = null;
+  private dieEventMesh: THREE.Mesh | null = null;
+  private activeDiceSpecs: DiceAnimSpec[] = [];
+  private diceAnimStart = -1e9;
+  private barbarianPennant: THREE.Mesh | null = null;
+  private barbarianOars: THREE.InstancedMesh | null = null;
+  private barbarianOarMounts: BarbarianOarMount[] = [];
+  private usingDedicatedBarbarianGlb = false;
   private tileRotorGroups: RotorGroup[] = [];
   private tileSmokeSpots: SmokeSourceSpot[] = [];
   private pastureSheep: THREE.InstancedMesh | null = null;
@@ -1168,7 +1250,14 @@ export class BoardRenderer {
     });
     this.smokePuffs = this.instanced(smokePuffGeometry, this.smokeMaterial, (MAX_SPOTS + 48) * SMOKE_PUFFS_PER_CHIMNEY);
     this.smokePuffs.castShadow = this.smokePuffs.receiveShadow = false;
-    this.glbPiecesGroup.add(this.smokePuffs);
+    this.diceMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.28,
+      metalness: 0.16,
+    });
+    this.diceGroup.visible = false;
+    this.glbPiecesGroup.add(this.smokePuffs, this.diceGroup);
 
     this.applyTheme(readSavedTheme());
 
@@ -1259,6 +1348,7 @@ export class BoardRenderer {
       this.glbCoolGlowMaterial,
       this.glbVeilMaterial,
       this.glbBeamMaterial,
+      this.diceMaterial,
       this.smokeMaterial,
       this.smokePuffs,
       pieceMaterial,
@@ -1360,6 +1450,164 @@ export class BoardRenderer {
     this.requestRender();
   }
 
+  /** Launches sculpted 3D miniature resource bundles (`Res_Brick..Res_Ore`) arcing from producing hexes toward the winning player's settlements. */
+  spawnResourceBursts(items: readonly { tile: number; seat: number; resource: number }[]): void {
+    if (!items.length || !this._ecoMotion || !this.pieceModels) return;
+    const now = performance.now();
+    const perTileCount = new Map<number, number>();
+    const topo = this.topology;
+
+    for (const item of items) {
+      const { tile, seat, resource } = item;
+      if (resource < 0 || resource >= 5 || tile < 0 || tile >= this.tileXZ.length) continue;
+      if (!this.glbResourceBundles[resource]?.static) continue;
+
+      const idxOnTile = perTileCount.get(tile) ?? 0;
+      perTileCount.set(tile, idxOnTile + 1);
+
+      const [tx, tz] = this.tileXZ[tile];
+      const spreadAng = idxOnTile * 2.15 + resource * 1.1;
+      const fromX = tx + Math.cos(spreadAng) * 0.24;
+      const fromZ = tz + Math.sin(spreadAng) * 0.24;
+
+      let toX = tx + 1.05;
+      let toZ = tz - 0.55;
+      if (topo) {
+        const corners = topo.tileVertices.subarray(tile * 6, tile * 6 + 6);
+        let bestV = -1;
+        for (let k = 0; k < corners.length; k++) {
+          const b = this.buildingPieces.get(corners[(k + idxOnTile) % corners.length]);
+          if (b && b.owner === seat) {
+            bestV = corners[(k + idxOnTile) % corners.length];
+            break;
+          }
+        }
+        if (bestV >= 0 && this.vertexXZ[bestV]) {
+          const [vx, vz] = this.vertexXZ[bestV];
+          toX = vx + 0.26;
+          toZ = vz - 0.18;
+        }
+      }
+
+      if (this.activeResourceBursts.length >= RESOURCE_BURST_CAP * 5) {
+        this.activeResourceBursts.shift();
+      }
+      this.activeResourceBursts.push({
+        resource,
+        fromX,
+        fromZ,
+        toX,
+        toZ,
+        startMs: now + Math.min(260, idxOnTile * 55),
+        spinSpeed: 5.2 + (idxOnTile % 3) * 0.85,
+        yaw0: spreadAng,
+        arcHeight: 0.72 + (idxOnTile % 3) * 0.1,
+      });
+    }
+
+    if (this.activeResourceBursts.length) {
+      this.wakeEco();
+      this.requestRender();
+    }
+  }
+
+  /** Places the 3D dice tray in the wide-open foreground SE (or SW) ocean outside both the sand beach and harbors. */
+  private findClearDiceSeaSpot(): [number, number] {
+    const dirs = [
+      [0.82, 0.5724],
+      [-0.82, 0.5724],
+    ] as const;
+    const terrain = this.lastBoardData?.terrain;
+    const blockedSet = new Set([
+      ...(this.lastBoardData?.pirateLairs ?? []),
+      ...(this.lastBoardData?.deepShoals ?? []),
+    ]);
+
+    let chosen: [number, number] = [4.35, 2.75];
+    let bestScore = Infinity;
+    for (const [dx, dz] of dirs) {
+      let coastProj = 2.6;
+      for (let t = 0; t < this.tileXZ.length; t++) {
+        if (terrain && terrain[t] === SEA_TERRAIN && !blockedSet.has(t)) continue;
+        const [tx, tz] = this.tileXZ[t];
+        const proj = tx * dx + tz * dz;
+        if (proj > coastProj) coastProj = proj;
+      }
+      const dist = coastProj + 2.28;
+      if (dist < bestScore) {
+        bestScore = dist;
+        chosen = [dx * dist, dz * dist];
+      }
+    }
+    return chosen;
+  }
+
+  /** Tosses sculpted 3D Ivory & Crimson pip dice (plus Citadels' Event Die) onto an open foreground sea pocket, landing on exact `(d1, d2)` faces. */
+  roll3DDice(d1: number, d2: number, opts?: { citadels?: boolean; barbarianEvent?: boolean }): void {
+    if (!this.dieIvoryMesh || !this.dieCrimsonMesh) return;
+    const f1 = Math.max(1, Math.min(6, d1 | 0));
+    const f2 = Math.max(1, Math.min(6, d2 | 0));
+    const seed = f1 * 13 + f2 * 29 + Math.floor(performance.now() * 0.01);
+    const rand = prng(seed);
+
+    const [anchorX, anchorZ] = this.findClearDiceSeaSpot();
+    const edgeSign = anchorX >= 0 ? 1 : -1;
+    const specs: DiceAnimSpec[] = [
+      {
+        mesh: this.dieIvoryMesh,
+        fromX: anchorX + edgeSign * 0.95,
+        fromZ: anchorZ + 0.88,
+        toX: anchorX - 0.34 + (rand() - 0.5) * 0.05,
+        toZ: anchorZ + (rand() - 0.5) * 0.06,
+        qRest: dieFaceUpQuat(f1, (rand() - 0.5) * 0.9),
+        spinAxis1: new THREE.Vector3(1, 0.22, 0.15).normalize(),
+        spinAxis2: new THREE.Vector3(0.18, 0.35, 1).normalize(),
+        tiltAxis: new THREE.Vector3(0.8, 0, -0.6).normalize(),
+        delayMs: 0,
+      },
+      {
+        mesh: this.dieCrimsonMesh,
+        fromX: anchorX + edgeSign * 1.28,
+        fromZ: anchorZ + 0.96,
+        toX: anchorX + 0.34 + (rand() - 0.5) * 0.05,
+        toZ: anchorZ + 0.05 + (rand() - 0.5) * 0.06,
+        qRest: dieFaceUpQuat(f2, (rand() - 0.5) * 0.9),
+        spinAxis1: new THREE.Vector3(-0.38, 1, 0.24).normalize(),
+        spinAxis2: new THREE.Vector3(1, 0.12, -0.48).normalize(),
+        tiltAxis: new THREE.Vector3(-0.7, 0, -0.7).normalize(),
+        delayMs: 36,
+      },
+    ];
+
+    if (opts?.citadels && this.dieEventMesh) {
+      const eventFaces = opts.barbarianEvent ? ([1, 3, 6] as const) : ([2, 4, 5] as const);
+      const ef = eventFaces[(f1 + f2) % 3];
+      specs.push({
+        mesh: this.dieEventMesh,
+        fromX: anchorX + edgeSign * 1.12,
+        fromZ: anchorZ + 1.22,
+        toX: anchorX + (rand() - 0.5) * 0.05,
+        toZ: anchorZ + 0.54,
+        qRest: dieFaceUpQuat(ef, (rand() - 0.5) * 0.85),
+        spinAxis1: new THREE.Vector3(0.7, -0.68, 0.22).normalize(),
+        spinAxis2: new THREE.Vector3(0.24, 0.48, 1).normalize(),
+        tiltAxis: new THREE.Vector3(-0.6, 0, 0.8).normalize(),
+        delayMs: 68,
+      });
+      this.dieEventMesh.visible = true;
+    } else if (this.dieEventMesh) {
+      this.dieEventMesh.visible = false;
+    }
+
+    this.dieIvoryMesh.visible = true;
+    this.dieCrimsonMesh.visible = true;
+    this.activeDiceSpecs = specs;
+    this.diceAnimStart = performance.now();
+    this.diceGroup.visible = true;
+    this.wakeEco();
+    this.requestRender();
+  }
+
   private wakeEco(durationMs = ECO_ACTIVE_WINDOW_MS): void {
     if (!this._ecoMotion) return;
     this.ecoWakeUntil = Math.max(this.ecoWakeUntil, performance.now() + durationMs);
@@ -1449,6 +1697,13 @@ export class BoardRenderer {
       target.add(batch.veil);
       disposables.push(batch.veil);
     }
+    if (layers.beam) {
+      batch.beam = this.instanced(layers.beam, this.glbBeamMaterial, capacity);
+      batch.beam.castShadow = batch.beam.receiveShadow = false;
+      batch.beam.renderOrder = 4;
+      target.add(batch.beam);
+      disposables.push(batch.beam);
+    }
     return batch;
   }
 
@@ -1473,6 +1728,7 @@ export class BoardRenderer {
     batch.glow?.setMatrixAt(index, matrix);
     batch.coolglow?.setMatrixAt(index, matrix);
     batch.veil?.setMatrixAt(index, matrix);
+    batch.beam?.setMatrixAt(index, matrix);
   }
 
   private commitBatch(batch: LayeredBatch | null, count: number) {
@@ -1483,6 +1739,7 @@ export class BoardRenderer {
     if (batch.glow) this.commit(batch.glow, count);
     if (batch.coolglow) this.commit(batch.coolglow, count);
     if (batch.veil) this.commit(batch.veil, count);
+    if (batch.beam) this.commit(batch.beam, count);
   }
 
   private applyPieceModels(models: PieceModelSet): void {
@@ -1512,6 +1769,34 @@ export class BoardRenderer {
     if (models.knight.static) {
       this.glbKnights = this.createLayeredBatch(models.knight, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
     }
+    if (models.knightBanner.static) {
+      this.glbKnightBanners = this.createLayeredBatch(
+        models.knightBanner,
+        MAX_SPOTS,
+        this.glbPiecesGroup,
+        this.sceneDisposables,
+      );
+      if (models.knightBanner.flagStatic || models.knightBanner.flagTint || models.knightBanner.flagCoolGlow) {
+        this.glbKnightBannerFlags = this.createLayeredBatch(
+          {
+            static: models.knightBanner.flagStatic,
+            tint: models.knightBanner.flagTint,
+            coolglow: models.knightBanner.flagCoolGlow,
+          },
+          MAX_SPOTS,
+          this.glbPiecesGroup,
+          this.sceneDisposables,
+        );
+      }
+      if (models.knightBanner.crownStatic || models.knightBanner.crownCoolGlow) {
+        this.glbKnightCrowns = this.createLayeredBatch(
+          { static: models.knightBanner.crownStatic, coolglow: models.knightBanner.crownCoolGlow },
+          MAX_SPOTS,
+          this.glbPiecesGroup,
+          this.sceneDisposables,
+        );
+      }
+    }
     if (models.ship.static) {
       this.glbShips = this.createLayeredBatch(models.ship, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
     }
@@ -1529,6 +1814,30 @@ export class BoardRenderer {
     if (models.camel.static) {
       this.glbCamels = this.createLayeredBatch(models.camel, MAX_SPOTS, this.glbPiecesGroup, this.sceneDisposables);
     }
+    models.resourceBundles.forEach((bLayers, rIdx) => {
+      if (bLayers.static) {
+        this.glbResourceBundles[rIdx] = this.createLayeredBatch(
+          bLayers,
+          RESOURCE_BURST_CAP,
+          this.glbPiecesGroup,
+          this.sceneDisposables,
+        );
+      }
+    });
+    if (models.dice.ivory && models.dice.crimson) {
+      this.diceGroup.clear();
+      this.dieIvoryMesh = new THREE.Mesh(models.dice.ivory, this.diceMaterial);
+      this.dieCrimsonMesh = new THREE.Mesh(models.dice.crimson, this.diceMaterial);
+      this.dieIvoryMesh.castShadow = this.dieIvoryMesh.receiveShadow = true;
+      this.dieCrimsonMesh.castShadow = this.dieCrimsonMesh.receiveShadow = true;
+      this.diceGroup.add(this.dieIvoryMesh, this.dieCrimsonMesh);
+      if (models.dice.event) {
+        this.dieEventMesh = new THREE.Mesh(models.dice.event, this.diceMaterial);
+        this.dieEventMesh.castShadow = this.dieEventMesh.receiveShadow = true;
+        this.dieEventMesh.visible = false;
+        this.diceGroup.add(this.dieEventMesh);
+      }
+    }
 
     // Hide procedural piece batches replaced by sculpted GLB layers
     this.roads.visible = false;
@@ -1536,6 +1845,7 @@ export class BoardRenderer {
     this.cities.visible = false;
     if (this.glbMetropolises) this.metropolises.visible = false;
     if (this.glbKnights) this.knights.visible = false;
+    if (this.glbKnightBanners) this.knightBanners.visible = false;
     if (this.glbShips) this.ships.visible = false;
     if (this.glbBridges) this.bridges.visible = false;
     if (this.glbCamels) this.camels.visible = false;
@@ -1562,8 +1872,59 @@ export class BoardRenderer {
         const pGlow = new THREE.Mesh(models.pirateShip.glow, this.glbGlowMaterial);
         this.pirate.add(pGlow);
       }
+    }
 
-      // Upgrade Citadels' approaching black-sail warship with sculpted flagship geometry + crimson warning ring
+    if (models.barbarianShip.static) {
+      for (const ch of [...this.barbarianShip.children]) {
+        if (ch !== this.barbarianRing) this.barbarianShip.remove(ch);
+      }
+      this.usingDedicatedBarbarianGlb = true;
+      this.barbarianSailMat.vertexColors = true;
+      this.barbarianSailMat.color.setHex(0xffffff);
+      this.barbarianSailMat.roughness = 0.56;
+      this.barbarianSailMat.metalness = 0.14;
+      this.barbarianSailMat.needsUpdate = true;
+
+      this.barbarianGlowMat.vertexColors = true;
+      this.barbarianGlowMat.color.setHex(0xffffff);
+      this.barbarianGlowMat.emissive.setHex(0xff3808);
+      this.barbarianGlowMat.emissiveIntensity = 1.6;
+      this.barbarianGlowMat.needsUpdate = true;
+
+      const bScale = 1.08;
+      const bHullMesh = new THREE.Mesh(models.barbarianShip.static, this.barbarianSailMat);
+      bHullMesh.scale.setScalar(bScale);
+      bHullMesh.castShadow = bHullMesh.receiveShadow = true;
+      this.barbarianShip.add(bHullMesh);
+
+      if (models.barbarianShip.glow) {
+        const bGlowMesh = new THREE.Mesh(models.barbarianShip.glow, this.barbarianGlowMat);
+        bGlowMesh.scale.setScalar(bScale);
+        this.barbarianShip.add(bGlowMesh);
+      }
+
+      if (models.barbarianShip.flagStatic) {
+        const fp = models.barbarianShip.flagPivot;
+        const bPennant = new THREE.Mesh(models.barbarianShip.flagStatic, this.barbarianSailMat);
+        bPennant.position.set(fp[0] * bScale, fp[1] * bScale, fp[2] * bScale);
+        bPennant.scale.setScalar(bScale);
+        bPennant.castShadow = true;
+        this.barbarianShip.add(bPennant);
+        this.barbarianPennant = bPennant;
+      }
+
+      if (models.barbarianShip.oar && models.barbarianShip.oarMounts.length) {
+        this.barbarianOarMounts = models.barbarianShip.oarMounts;
+        const oars = this.instanced(
+          models.barbarianShip.oar,
+          this.barbarianSailMat,
+          models.barbarianShip.oarMounts.length,
+        );
+        this.barbarianShip.add(oars);
+        this.sceneDisposables.push(oars);
+        this.barbarianOars = oars;
+      }
+    } else if (models.pirateShip.static) {
       for (const ch of [...this.barbarianShip.children]) {
         if (ch !== this.barbarianRing) this.barbarianShip.remove(ch);
       }
@@ -1694,6 +2055,9 @@ export class BoardRenderer {
     this.barbarianWarning = false;
     this.barbarianPulseStart = -1e9;
     this.barbarianShip.visible = false;
+    this.activeResourceBursts = [];
+    this.activeDiceSpecs = [];
+    this.diceGroup.visible = false;
     if (this.hoveredTile !== -1) {
       this.hoveredTile = -1;
       this.onHoverTile?.(null);
@@ -2755,25 +3119,64 @@ export class BoardRenderer {
       );
       if (tb < 1) animating = true;
 
+      if (this.barbarianPennant) {
+        const waveYaw = ecoActive ? Math.sin(now * 0.0049 + 0.7) * 0.24 : 0;
+        const waveRoll = ecoActive ? Math.cos(now * 0.0063 + 0.4) * 0.08 : 0;
+        this.barbarianPennant.rotation.set(waveRoll, waveYaw, 0);
+      }
+
+      if (this.barbarianOars && this.barbarianOarMounts.length) {
+        const bScale = 1.08;
+        const oarEuler = new THREE.Euler(0, 0, 0, 'YZX');
+        s.set(bScale, bScale, bScale);
+        this.barbarianOarMounts.forEach((mnt, oi) => {
+          const th = (ecoActive ? now * 0.0046 : 0.4) - mnt.idx * 0.14;
+          const swp = 0.25 * Math.cos(th);
+          const rx = mnt.sgn * (0.34 + 0.32 * (1 - Math.sin(th)));
+          const ry = mnt.ryMid + 0.16 * Math.sin(th);
+          const rz = mnt.sgn * (Math.PI * 0.5 - swp);
+          oarEuler.set(rx, rz, -ry, 'YZX');
+          qSub.setFromEuler(oarEuler);
+          p.set(mnt.pivot[0] * bScale, mnt.pivot[1] * bScale, mnt.pivot[2] * bScale);
+          this.barbarianOars!.setMatrixAt(oi, m.compose(p, qSub, s));
+        });
+        this.commit(this.barbarianOars, this.barbarianOarMounts.length);
+      }
+
       const usingGlbPirate = Boolean(this.pieceModels?.pirateShip.static);
+      const nightBoost = this._theme === 'night' ? 1.8 : this._theme === 'sunset' ? 0.9 : 0;
       if (this.barbarianWarning) {
         const elapsed = now - this.barbarianPulseStart;
         const pulsing = elapsed >= 0 && elapsed < BARBARIAN_PULSE_MS;
         if (pulsing) animating = true;
         const wave = pulsing ? 0.5 + 0.5 * Math.sin((elapsed / BARBARIAN_PULSE_MS) * Math.PI * 6 - Math.PI / 2) : 0.75;
-        this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xc89a9e : 0x3b1218);
-        this.barbarianSailMat.emissive.setHex(0x8f141c);
-        this.barbarianSailMat.emissiveIntensity = 0.42 + 0.52 * wave;
-        this.barbarianGlowMat.emissiveIntensity = 0.8 + 0.7 * wave;
+        if (this.usingDedicatedBarbarianGlb) {
+          this.barbarianSailMat.color.setHex(0xffffff);
+          this.barbarianSailMat.emissive.setHex(0x6e0d14);
+          this.barbarianSailMat.emissiveIntensity = 0.18 + 0.34 * wave;
+          this.barbarianGlowMat.emissiveIntensity = 2.8 + nightBoost + 2.4 * wave;
+        } else {
+          this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xc89a9e : 0x3b1218);
+          this.barbarianSailMat.emissive.setHex(0x8f141c);
+          this.barbarianSailMat.emissiveIntensity = 0.42 + 0.52 * wave;
+          this.barbarianGlowMat.emissiveIntensity = 0.8 + 0.7 * wave;
+        }
         this.barbarianRing.visible = true;
         const rs = 0.94 + 0.22 * wave;
         this.barbarianRing.scale.set(rs, 1, rs);
         this.barbarianRingMat.opacity = 0.38 + 0.44 * wave;
       } else {
-        this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xb8b2be : 0x221c24);
-        this.barbarianSailMat.emissive.setHex(0x000000);
-        this.barbarianSailMat.emissiveIntensity = 0;
-        this.barbarianGlowMat.emissiveIntensity = 0.35;
+        if (this.usingDedicatedBarbarianGlb) {
+          this.barbarianSailMat.color.setHex(0xffffff);
+          this.barbarianSailMat.emissive.setHex(0x000000);
+          this.barbarianSailMat.emissiveIntensity = 0;
+          this.barbarianGlowMat.emissiveIntensity = 1.6 + nightBoost;
+        } else {
+          this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xb8b2be : 0x221c24);
+          this.barbarianSailMat.emissive.setHex(0x000000);
+          this.barbarianSailMat.emissiveIntensity = 0;
+          this.barbarianGlowMat.emissiveIntensity = 0.35;
+        }
         this.barbarianRing.visible = false;
       }
     }
@@ -2884,6 +3287,8 @@ export class BoardRenderer {
 
     let nk = 0;
     let nb = 0;
+    const kbFlagPivot = this.pieceModels?.knightBanner.flagPivot ?? [-0.162, 0.654, -0.108];
+    const kbCrownPivot = this.pieceModels?.knightBanner.crownPivot ?? [0, 0.608, 0];
     for (const [vtx, k] of this.knightPieces) {
       const tk = Math.min(1, (now - k.born) / DROP_MS);
       if (tk < 1) animating = true;
@@ -2891,28 +3296,60 @@ export class BoardRenderer {
       const sc = Math.max(0.001, easeOutBack(tk)) * rankScale;
       const scanYaw = ecoActive && k.active ? Math.sin(now * 0.0022 + vtx) * 0.065 : 0;
       const poiseY = ecoActive && k.active ? 1 + Math.sin(now * 0.0031 + vtx * 0.7) * 0.018 : 1;
+      const ownerHex = PLAYER_COLORS[k.owner];
       q.setFromAxisAngle(up, k.angle + scanYaw);
       s.set(sc, sc * poiseY, sc);
       const dropY = (1 - Math.min(1, tk * 1.4)) * 1.1;
       p.set(k.x, TOP + dropY, k.z);
       m.compose(p, q, s);
       if (this.glbKnights) {
-        this.setBatchAt(this.glbKnights, nk++, m, color, PLAYER_COLORS[k.owner]);
+        this.setBatchAt(this.glbKnights, nk++, m, color, ownerHex);
       } else {
         this.knights.setMatrixAt(nk, m);
-        this.knights.setColorAt(nk, color.setHex(PLAYER_COLORS[k.owner]));
+        this.knights.setColorAt(nk, color.setHex(ownerHex));
         nk++;
       }
       if (k.active) {
-        const bannerScale = this.glbKnights ? sc * 1.16 : sc;
-        s.set(bannerScale, bannerScale, bannerScale);
-        p.set(k.x, TOP + dropY, k.z);
-        this.knightBanners.setMatrixAt(nb++, m.compose(p, q, s));
+        if (this.glbKnightBanners) {
+          q.setFromAxisAngle(up, k.angle);
+          s.set(sc, sc, sc);
+          p.set(k.x, TOP + dropY, k.z);
+          this.setBatchAt(this.glbKnightBanners, nb, m.compose(p, q, s), color, ownerHex);
+          if (this.glbKnightBannerFlags) {
+            piv.set(kbFlagPivot[0] * sc, kbFlagPivot[1] * sc, kbFlagPivot[2] * sc).applyQuaternion(q);
+            const waveYaw = ecoActive ? Math.sin(now * 0.0047 + vtx * 1.5) * 0.19 : 0;
+            const waveRoll = ecoActive ? Math.cos(now * 0.0061 + vtx * 0.9) * 0.075 : 0;
+            euler.set(0, k.angle + waveYaw, waveRoll);
+            qSub.setFromEuler(euler);
+            p.set(k.x + piv.x, TOP + dropY + piv.y, k.z + piv.z);
+            this.setBatchAt(this.glbKnightBannerFlags, nb, m.compose(p, qSub, s), color, ownerHex);
+          }
+          if (this.glbKnightCrowns) {
+            const bobY = ecoActive ? Math.sin(now * 0.0028 + vtx) * 0.013 : 0;
+            piv.set(kbCrownPivot[0] * sc, (kbCrownPivot[1] + bobY) * sc, kbCrownPivot[2] * sc).applyQuaternion(q);
+            const spinYaw = k.angle + (this._ecoMotion ? now * 0.0011 + vtx * 0.6 : vtx * 0.6);
+            qSub.setFromAxisAngle(up, spinYaw);
+            p.set(k.x + piv.x, TOP + dropY + piv.y, k.z + piv.z);
+            this.setBatchAt(this.glbKnightCrowns, nb, m.compose(p, qSub, s), color);
+          }
+          nb++;
+        } else {
+          const bannerScale = this.glbKnights ? sc * 1.16 : sc;
+          s.set(bannerScale, bannerScale, bannerScale);
+          p.set(k.x, TOP + dropY, k.z);
+          this.knightBanners.setMatrixAt(nb++, m.compose(p, q, s));
+        }
       }
     }
     if (this.glbKnights) this.commitBatch(this.glbKnights, nk);
     else this.commit(this.knights, nk);
-    this.commit(this.knightBanners, nb);
+    if (this.glbKnightBanners) {
+      this.commitBatch(this.glbKnightBanners, nb);
+      this.commitBatch(this.glbKnightBannerFlags, nb);
+      this.commitBatch(this.glbKnightCrowns, nb);
+    } else {
+      this.commit(this.knightBanners, nb);
+    }
 
     if (this.glbMetropolises) {
       // Also render any standalone metropolis entry whose vertex was not in buildingPieces
@@ -2983,12 +3420,130 @@ export class BoardRenderer {
         const kk = Math.max(0.001, easeOutBack(tk));
         const rankScale = 0.88 + 0.16 * k.level;
         const dropY = (1 - Math.min(1, tk * 1.4)) * 1.1;
-        const topH = (k.active ? (sculptedPieces ? 0.72 : 0.62) : sculptedPieces ? 0.6 : 0.48) * rankScale + 0.15;
+        const topH = (k.active ? (sculptedPieces ? 0.82 : 0.62) : sculptedPieces ? 0.6 : 0.48) * rankScale + 0.15;
         placeEmblem(k.owner, k.x, TOP + topH + dropY, k.z, 0.32 * kk);
       }
 
       for (let j = ei; j < this.seatEmblemSprites.length; j++) {
         this.seatEmblemSprites[j].visible = false;
+      }
+    }
+
+    // 3D Physical Dice Set (`Die_Ivory`, `Die_Crimson`, `Die_Event`) ballistic toss, multi-bounce & exact face settle
+    if (this.diceGroup.visible && this.activeDiceSpecs.length) {
+      const totalDiceMs = DICE_ROLL_MS + DICE_HOLD_MS + DICE_FADE_MS;
+      const elapsedAll = now - this.diceAnimStart;
+      if (elapsedAll >= totalDiceMs + 90) {
+        this.diceGroup.visible = false;
+        this.activeDiceSpecs = [];
+      } else {
+        animating = true;
+        const dieScaleBase = 1.48;
+        const yFloor = WATER + 0.02;
+        const qA = new THREE.Quaternion();
+        const qB = new THREE.Quaternion();
+        const qC = new THREE.Quaternion();
+        const mRot = new THREE.Matrix4();
+
+        for (const ds of this.activeDiceSpecs) {
+          const dt = Math.max(0, elapsedAll - ds.delayMs);
+          let fadeScale = 1;
+          if (dt > DICE_ROLL_MS + DICE_HOLD_MS) {
+            const uf = Math.min(1, (dt - DICE_ROLL_MS - DICE_HOLD_MS) / DICE_FADE_MS);
+            fadeScale = Math.max(0.001, 1 - smooth01(uf));
+          }
+
+          const uRoll = Math.min(1, dt / DICE_ROLL_MS);
+          let hopH = 0;
+          if (uRoll < 0.48) {
+            const s1 = uRoll / 0.48;
+            const se = smooth01(s1);
+            qA.setFromAxisAngle(ds.spinAxis1, Math.PI * 2 * (0.35 * s1 + 0.65 * se));
+            qB.setFromAxisAngle(ds.spinAxis2, Math.PI * 2 * s1);
+            qC.setFromAxisAngle(ds.tiltAxis, 0.48 * smooth01((s1 - 0.55) / 0.45));
+            q.copy(qC).multiply(qB).multiply(qA).multiply(ds.qRest);
+            hopH = (1 - s1) * 0.72 + 0.46 * 4 * s1 * (1 - s1);
+          } else if (uRoll < 0.73) {
+            const s2 = (uRoll - 0.48) / 0.25;
+            qA.setFromAxisAngle(ds.tiltAxis, 0.48 * (1 - smooth01(s2)) - 0.24 * smooth01(s2));
+            qB.setFromAxisAngle(up, 0.16 * Math.sin(Math.PI * s2));
+            q.copy(qB).multiply(qA).multiply(ds.qRest);
+            hopH = 0.22 * 4 * s2 * (1 - s2);
+          } else if (uRoll < 0.9) {
+            const s3 = (uRoll - 0.73) / 0.17;
+            qA.setFromAxisAngle(ds.tiltAxis, -0.24 * (1 - smooth01(s3)) + 0.085 * smooth01(s3));
+            q.copy(qA).multiply(ds.qRest);
+            hopH = 0.08 * 4 * s3 * (1 - s3);
+          } else if (uRoll < 1) {
+            const s4 = (uRoll - 0.9) / 0.1;
+            qA.setFromAxisAngle(ds.tiltAxis, 0.085 * (1 - smooth01(s4)));
+            q.copy(qA).multiply(ds.qRest);
+            hopH = 0.022 * 4 * s4 * (1 - s4);
+          } else {
+            q.copy(ds.qRest);
+            hopH = 0;
+          }
+
+          mRot.makeRotationFromQuaternion(q);
+          const me = mRot.elements;
+          const supportY = 0.084 * (Math.abs(me[1]) + Math.abs(me[5]) + Math.abs(me[9])) + 0.026;
+          const xyEase = 1 - Math.pow(1 - uRoll, 1.85);
+          const dx = ds.fromX + (ds.toX - ds.fromX) * xyEase;
+          const dz = ds.fromZ + (ds.toZ - ds.fromZ) * xyEase;
+          const dScale = dieScaleBase * fadeScale;
+
+          ds.mesh.position.set(dx, yFloor + supportY * dScale + hopH, dz);
+          ds.mesh.quaternion.copy(q);
+          ds.mesh.scale.setScalar(dScale);
+        }
+      }
+    }
+
+    // 3D Miniature Resource Bundles (`Res_Brick..Res_Ore`) parabolic harvest arcs
+    if (this.activeResourceBursts.length) {
+      const counts = [0, 0, 0, 0, 0];
+      const kept: ResourceBurstInstance[] = [];
+      for (const rb of this.activeResourceBursts) {
+        const age = now - rb.startMs;
+        if (age < 0) {
+          kept.push(rb);
+          animating = true;
+          continue;
+        }
+        if (age >= RESOURCE_BURST_MS) continue;
+        kept.push(rb);
+        animating = true;
+
+        const batch = this.glbResourceBundles[rb.resource];
+        if (!batch || counts[rb.resource] >= RESOURCE_BURST_CAP) continue;
+
+        const u = age / RESOURCE_BURST_MS;
+        const uEase = smooth01(u);
+        const bx = rb.fromX + (rb.toX - rb.fromX) * uEase;
+        const bz = rb.fromZ + (rb.toZ - rb.fromZ) * uEase;
+        const by = TOP + 0.16 + rb.arcHeight * Math.sin(Math.PI * Math.pow(u, 0.85)) + 0.24 * uEase;
+
+        const popIn = Math.min(1, u / 0.2);
+        const fadeOut = 1 - smooth01((u - 0.76) / 0.24);
+        const bScale = Math.max(0.001, easeOutBack(popIn) * fadeOut * 1.24);
+
+        const yaw = rb.yaw0 + u * rb.spinSpeed;
+        const bank = Math.sin(Math.PI * u) * 0.22;
+        euler.set(bank * 0.5, yaw, -bank);
+        qSub.setFromEuler(euler);
+        s.set(bScale, bScale, bScale);
+        p.set(bx, by, bz);
+        this.setBatchAt(batch, counts[rb.resource]++, m.compose(p, qSub, s), color);
+      }
+      this.activeResourceBursts = kept;
+      for (let r = 0; r < 5; r++) {
+        this.commitBatch(this.glbResourceBundles[r], counts[r]);
+      }
+    } else {
+      for (let r = 0; r < 5; r++) {
+        if (this.glbResourceBundles[r]?.static?.count) {
+          this.commitBatch(this.glbResourceBundles[r], 0);
+        }
       }
     }
 

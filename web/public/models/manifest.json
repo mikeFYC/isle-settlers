@@ -4,14 +4,14 @@
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 607724
+      "bytes": 906124
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 992912
+      "bytes": 973012
     }
   },
-  "totalBytes": 1600636,
+  "totalBytes": 1879136,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -55,13 +55,33 @@
     },
     "Piece_Camel": {
       "source": "Piece_Camel.glb",
-      "rawTris": 27988,
-      "finalTris": 2737
+      "rawTris": 38692,
+      "finalTris": 2983
     },
     "Piece_Bridge": {
       "source": "Piece_Bridge.glb",
       "rawTris": 36932,
       "finalTris": 3418
+    },
+    "Piece_BarbarianShip": {
+      "source": "Piece_BarbarianShip.glb",
+      "rawTris": 35374,
+      "finalTris": 4019
+    },
+    "Prop_KnightBanner": {
+      "source": "Prop_KnightBanner.glb",
+      "rawTris": 26780,
+      "finalTris": 2894
+    },
+    "Prop_DiceSet": {
+      "source": "Prop_DiceSet.glb",
+      "rawTris": 34488,
+      "finalTris": 3598
+    },
+    "Prop_ResourceBundles": {
+      "source": "Prop_ResourceBundles.glb",
+      "rawTris": 40542,
+      "finalTris": 3256
     },
     "Tile_Hills": {
       "source": "Tile_Hills.glb",
@@ -110,8 +130,8 @@
     },
     "Prop_PirateLair": {
       "source": "Prop_PirateLair.glb",
-      "rawTris": 28818,
-      "finalTris": 3859
+      "rawTris": 43180,
+      "finalTris": 3542
     },
     "Prop_SpiceVillage": {
       "source": "Prop_SpiceVillage.glb",
@@ -120,8 +140,8 @@
     },
     "Prop_FishShoal": {
       "source": "Prop_FishShoal.glb",
-      "rawTris": 20048,
-      "finalTris": 3596
+      "rawTris": 20376,
+      "finalTris": 3678
     }
   }
 }

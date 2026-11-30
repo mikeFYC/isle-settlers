@@ -20,6 +20,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     // The Three.js chunk is lazy-loaded after first paint.
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 1100,
   },
 });

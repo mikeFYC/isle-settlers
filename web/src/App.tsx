@@ -47,6 +47,7 @@ declare global {
       game: () => Game | null;
       conn: () => Connection | null;
       project: (kind: PickKind, id: number) => { x: number; y: number };
+      renderer: () => BoardRenderer;
     };
   }
 }
@@ -126,7 +127,7 @@ export default function App() {
       setBackend(r.backend);
       setRenderer(r);
       setStatus('');
-      if (params.has('debug')) window.__isle = { game, conn, project: (k, id) => r.project(k, id) };
+      if (params.has('debug')) window.__isle = { game, conn, project: (k, id) => r.project(k, id), renderer: () => r };
       openInvite();
     } catch (err) {
       console.error(err);

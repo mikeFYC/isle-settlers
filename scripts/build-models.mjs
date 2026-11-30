@@ -71,6 +71,10 @@ const PIECE_SPECS = [
   { name: 'Piece_Road', folder: '08-road', targetTris: 1800 },
   { name: 'Piece_Camel', folder: '18-camel', targetTris: 3200 },
   { name: 'Piece_Bridge', folder: '19-bridge', targetTris: 3600 },
+  { name: 'Piece_BarbarianShip', folder: '23-barbarian-ship', targetTris: 4000 },
+  { name: 'Prop_KnightBanner', folder: '24-knight-banner', targetTris: 3200 },
+  { name: 'Prop_DiceSet', folder: '25-dice-set', targetTris: 3600 },
+  { name: 'Prop_ResourceBundles', folder: '26-resource-bundles', targetTris: 3750 },
 ];
 
 const TILE_SPECS = [

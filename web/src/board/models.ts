@@ -18,6 +18,7 @@ export interface AssetLayers {
   coolglow?: THREE.BufferGeometry;
   track?: THREE.BufferGeometry;
   veil?: THREE.BufferGeometry;
+  beam?: THREE.BufferGeometry;
 }
 
 export interface CityLayers extends AssetLayers {
@@ -103,17 +104,52 @@ export interface FishShoalLayers extends AssetLayers {
   fishSilver?: THREE.BufferGeometry;
 }
 
+export interface BarbarianOarMount {
+  pivot: [number, number, number];
+  sgn: number;
+  idx: number;
+  ryMid: number;
+}
+
+export interface BarbarianShipLayers extends AssetLayers {
+  flagStatic?: THREE.BufferGeometry;
+  flagPivot: [number, number, number];
+  oar?: THREE.BufferGeometry;
+  oarMounts: BarbarianOarMount[];
+}
+
+export interface KnightBannerLayers extends AssetLayers {
+  flagStatic?: THREE.BufferGeometry;
+  flagTint?: THREE.BufferGeometry;
+  flagCoolGlow?: THREE.BufferGeometry;
+  flagPivot: [number, number, number];
+  flagYaw: number;
+  crownStatic?: THREE.BufferGeometry;
+  crownCoolGlow?: THREE.BufferGeometry;
+  crownPivot: [number, number, number];
+}
+
+export interface DiceSetLayers {
+  ivory?: THREE.BufferGeometry;
+  crimson?: THREE.BufferGeometry;
+  event?: THREE.BufferGeometry;
+}
+
 export interface PieceModelSet {
   settlement: AssetLayers;
   city: CityLayers;
   metropolis: MetropolisLayers;
   knight: AssetLayers;
+  knightBanner: KnightBannerLayers;
   ship: AssetLayers;
   pirateShip: AssetLayers;
+  barbarianShip: BarbarianShipLayers;
   robber: AssetLayers;
   road: AssetLayers;
   camel: AssetLayers;
   bridge: BridgeLayers;
+  dice: DiceSetLayers;
+  resourceBundles: AssetLayers[];
 }
 
 export interface TileModelSet {
@@ -261,6 +297,8 @@ function readStandardLayers(root: THREE.Object3D): AssetLayers {
       layers[suffix] = unpackMeshGeometry(mesh);
     } else if (suffix === 'veil') {
       layers.veil = unpackMeshGeometry(mesh, undefined, true);
+    } else if (suffix === 'beam') {
+      layers.beam = unpackMeshGeometry(mesh, undefined, true);
     }
   }
   return layers;
@@ -298,6 +336,10 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
       const roadRoot = byName.get('Piece_Road');
       const camelRoot = byName.get('Piece_Camel');
       const bridgeRoot = byName.get('Piece_Bridge');
+      const barbRoot = byName.get('Piece_BarbarianShip');
+      const bannerRoot = byName.get('Prop_KnightBanner');
+      const diceRoot = byName.get('Prop_DiceSet');
+      const bundlesRoot = byName.get('Prop_ResourceBundles');
 
       if (!cityRoot || !settleRoot || !roadRoot) return null;
 
@@ -352,6 +394,88 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         }
       }
 
+      let barbFlagPivot: [number, number, number] = [-0.08064, 0.67184, 0];
+      let barbFlagStatic: THREE.BufferGeometry | undefined;
+      let barbOar: THREE.BufferGeometry | undefined;
+      let barbOarMounts: BarbarianOarMount[] = [];
+      if (barbRoot) {
+        for (const ch of barbRoot.children) {
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          if (ch.name.endsWith('__flag_static')) {
+            barbFlagPivot = asVec3Tuple(mesh.userData?.pivot, barbFlagPivot);
+            barbFlagStatic = unpackMeshGeometry(mesh, barbFlagPivot);
+          } else if (ch.name.endsWith('__oar')) {
+            barbOar = unpackMeshGeometry(mesh);
+            if (Array.isArray(mesh.userData?.oarMounts)) {
+              barbOarMounts = mesh.userData.oarMounts.map(
+                (m: { pivot?: unknown; sgn?: unknown; idx?: unknown; ryMid?: unknown }) => ({
+                  pivot: asVec3Tuple(m?.pivot, [0, 0.09, -0.13]),
+                  sgn: typeof m?.sgn === 'number' ? m.sgn : 1,
+                  idx: typeof m?.idx === 'number' ? m.idx : 0,
+                  ryMid: typeof m?.ryMid === 'number' ? m.ryMid : 0.6,
+                }),
+              );
+            }
+          }
+        }
+      }
+
+      let kbFlagPivot: [number, number, number] = [-0.162, 0.654, -0.108];
+      let kbFlagYaw = 0.38397;
+      let kbFlagStatic: THREE.BufferGeometry | undefined;
+      let kbFlagTint: THREE.BufferGeometry | undefined;
+      let kbFlagCoolGlow: THREE.BufferGeometry | undefined;
+      let kbCrownPivot: [number, number, number] = [0, 0.608, 0];
+      let kbCrownStatic: THREE.BufferGeometry | undefined;
+      let kbCrownCoolGlow: THREE.BufferGeometry | undefined;
+      if (bannerRoot) {
+        for (const ch of bannerRoot.children) {
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          if (
+            ch.name.endsWith('__flag_static') ||
+            ch.name.endsWith('__flag_tint') ||
+            ch.name.endsWith('__flag_coolglow')
+          ) {
+            kbFlagPivot = asVec3Tuple(mesh.userData?.pivot, kbFlagPivot);
+            if (typeof mesh.userData?.flagYaw === 'number') kbFlagYaw = mesh.userData.flagYaw;
+            if (ch.name.endsWith('__flag_static')) kbFlagStatic = unpackMeshGeometry(mesh, kbFlagPivot);
+            else if (ch.name.endsWith('__flag_tint')) kbFlagTint = unpackMeshGeometry(mesh, kbFlagPivot);
+            else kbFlagCoolGlow = unpackMeshGeometry(mesh, kbFlagPivot);
+          } else if (ch.name.endsWith('__crown_static') || ch.name.endsWith('__crown_coolglow')) {
+            kbCrownPivot = asVec3Tuple(mesh.userData?.pivot, kbCrownPivot);
+            if (ch.name.endsWith('__crown_static')) kbCrownStatic = unpackMeshGeometry(mesh, kbCrownPivot);
+            else kbCrownCoolGlow = unpackMeshGeometry(mesh, kbCrownPivot);
+          }
+        }
+      }
+
+      const dice: DiceSetLayers = {};
+      if (diceRoot) {
+        for (const ch of diceRoot.children) {
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          if (ch.name.endsWith('__ivory_static')) dice.ivory = unpackMeshGeometry(mesh);
+          else if (ch.name.endsWith('__crimson_static')) dice.crimson = unpackMeshGeometry(mesh);
+          else if (ch.name.endsWith('__event_static')) dice.event = unpackMeshGeometry(mesh);
+        }
+      }
+
+      const resourceBundles: AssetLayers[] = [{}, {}, {}, {}, {}];
+      if (bundlesRoot) {
+        for (const ch of bundlesRoot.children) {
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          const m = ch.name.match(/__res_([0-4])_(static|coolglow|glow)$/);
+          if (m) {
+            const rIdx = Number(m[1]);
+            const role = m[2] as 'static' | 'coolglow' | 'glow';
+            resourceBundles[rIdx][role] = unpackMeshGeometry(mesh);
+          }
+        }
+      }
+
       return {
         settlement: readStandardLayers(settleRoot),
         city: { ...readStandardLayers(cityRoot), flagStatic, flagTint, flagPivot },
@@ -362,8 +486,26 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
           crownPivot,
         },
         knight: knightRoot ? readStandardLayers(knightRoot) : {},
+        knightBanner: {
+          ...(bannerRoot ? readStandardLayers(bannerRoot) : {}),
+          flagStatic: kbFlagStatic,
+          flagTint: kbFlagTint,
+          flagCoolGlow: kbFlagCoolGlow,
+          flagPivot: kbFlagPivot,
+          flagYaw: kbFlagYaw,
+          crownStatic: kbCrownStatic,
+          crownCoolGlow: kbCrownCoolGlow,
+          crownPivot: kbCrownPivot,
+        },
         ship: shipRoot ? readStandardLayers(shipRoot) : {},
         pirateShip: pirateRoot ? readStandardLayers(pirateRoot) : {},
+        barbarianShip: {
+          ...(barbRoot ? readStandardLayers(barbRoot) : {}),
+          flagStatic: barbFlagStatic,
+          flagPivot: barbFlagPivot,
+          oar: barbOar,
+          oarMounts: barbOarMounts,
+        },
         robber: robberRoot ? readStandardLayers(robberRoot) : {},
         road: readStandardLayers(roadRoot),
         camel: camelRoot ? readStandardLayers(camelRoot) : {},
@@ -373,6 +515,8 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
           flagTint: bridgeFlagTint,
           flagMounts: bridgeFlagMounts,
         },
+        dice,
+        resourceBundles,
       };
     } finally {
       disposeSceneRaw(scene);
