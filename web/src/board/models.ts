@@ -75,6 +75,34 @@ export interface HarborLayers extends AssetLayers {
   skiffPivot?: [number, number, number];
 }
 
+export interface BridgeFlagMount {
+  pivot: [number, number, number];
+  yaw: number;
+}
+
+export interface BridgeLayers extends AssetLayers {
+  flagStatic?: THREE.BufferGeometry;
+  flagTint?: THREE.BufferGeometry;
+  flagMounts: BridgeFlagMount[];
+}
+
+export interface PirateLairLayers extends AssetLayers {
+  flagStatic?: THREE.BufferGeometry;
+  flagPivot: [number, number, number];
+}
+
+export interface SpiceVillageLayers extends AssetLayers {
+  rotor?: THREE.BufferGeometry;
+  rotorPivot?: [number, number, number];
+  rotorAxis?: [number, number, number];
+  rotorSpeed?: number;
+}
+
+export interface FishShoalLayers extends AssetLayers {
+  fishGold?: THREE.BufferGeometry;
+  fishSilver?: THREE.BufferGeometry;
+}
+
 export interface PieceModelSet {
   settlement: AssetLayers;
   city: CityLayers;
@@ -84,11 +112,16 @@ export interface PieceModelSet {
   pirateShip: AssetLayers;
   robber: AssetLayers;
   road: AssetLayers;
+  camel: AssetLayers;
+  bridge: BridgeLayers;
 }
 
 export interface TileModelSet {
   tiles: Partial<Record<number, TileLayers>>;
   harbor?: HarborLayers;
+  pirateLair?: PirateLairLayers;
+  spiceVillage?: SpiceVillageLayers;
+  fishShoal?: FishShoalLayers;
 }
 
 const TILE_NODE_TO_CODE: Record<string, number> = {
@@ -263,6 +296,8 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
       const pirateRoot = byName.get('Piece_PirateShip');
       const robberRoot = byName.get('Piece_Robber');
       const roadRoot = byName.get('Piece_Road');
+      const camelRoot = byName.get('Piece_Camel');
+      const bridgeRoot = byName.get('Piece_Bridge');
 
       if (!cityRoot || !settleRoot || !roadRoot) return null;
 
@@ -294,6 +329,29 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         }
       }
 
+      let bridgeFlagStatic: THREE.BufferGeometry | undefined;
+      let bridgeFlagTint: THREE.BufferGeometry | undefined;
+      let bridgeFlagMounts: BridgeFlagMount[] = [
+        { pivot: [-0.21231, 0.236, 0.08108], yaw: 0.24435 },
+        { pivot: [-0.21224, 0.236, -0.08253], yaw: 0.13963 },
+      ];
+      if (bridgeRoot) {
+        for (const ch of bridgeRoot.children) {
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          if (ch.name.endsWith('__flag_static') || ch.name.endsWith('__flag_tint')) {
+            if (Array.isArray(mesh.userData?.flagMounts) && mesh.userData.flagMounts.length > 0) {
+              bridgeFlagMounts = mesh.userData.flagMounts.map((m: { pivot?: unknown; yaw?: unknown }) => ({
+                pivot: asVec3Tuple(m?.pivot, [-0.2123, 0.236, 0.081]),
+                yaw: typeof m?.yaw === 'number' ? m.yaw : 0.2,
+              }));
+            }
+            if (ch.name.endsWith('__flag_static')) bridgeFlagStatic = unpackMeshGeometry(mesh);
+            else bridgeFlagTint = unpackMeshGeometry(mesh);
+          }
+        }
+      }
+
       return {
         settlement: readStandardLayers(settleRoot),
         city: { ...readStandardLayers(cityRoot), flagStatic, flagTint, flagPivot },
@@ -308,6 +366,13 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         pirateShip: pirateRoot ? readStandardLayers(pirateRoot) : {},
         robber: robberRoot ? readStandardLayers(robberRoot) : {},
         road: readStandardLayers(roadRoot),
+        camel: camelRoot ? readStandardLayers(camelRoot) : {},
+        bridge: {
+          ...(bridgeRoot ? readStandardLayers(bridgeRoot) : {}),
+          flagStatic: bridgeFlagStatic,
+          flagTint: bridgeFlagTint,
+          flagMounts: bridgeFlagMounts,
+        },
       };
     } finally {
       disposeSceneRaw(scene);
@@ -327,6 +392,9 @@ export function loadTileModels(): Promise<TileModelSet | null> {
     try {
       const tiles: Partial<Record<number, TileLayers>> = {};
       let harbor: HarborLayers | undefined;
+      let pirateLair: PirateLairLayers | undefined;
+      let spiceVillage: SpiceVillageLayers | undefined;
+      let fishShoal: FishShoalLayers | undefined;
 
       for (const root of scene.children) {
         if (root.name === 'Prop_Harbor') {
@@ -366,6 +434,47 @@ export function loadTileModels(): Promise<TileModelSet | null> {
             skiffStatic,
             skiffPivot,
           };
+          continue;
+        }
+        if (root.name === 'Prop_PirateLair') {
+          let flagPivot: [number, number, number] = [0.061, 0.74255, 0.00905];
+          let flagStatic: THREE.BufferGeometry | undefined;
+          for (const ch of root.children) {
+            if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__flag_static')) {
+              const mesh = ch as THREE.Mesh;
+              flagPivot = asVec3Tuple(mesh.userData?.pivot, flagPivot);
+              flagStatic = unpackMeshGeometry(mesh, flagPivot);
+            }
+          }
+          pirateLair = { ...readStandardLayers(root), flagStatic, flagPivot };
+          continue;
+        }
+        if (root.name === 'Prop_SpiceVillage') {
+          const sv: SpiceVillageLayers = readStandardLayers(root);
+          for (const ch of root.children) {
+            if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__rotor')) {
+              const mesh = ch as THREE.Mesh;
+              const pivot = asVec3Tuple(mesh.userData?.pivot, [0, 0.436, -0.018]);
+              const axis = asVec3Tuple(mesh.userData?.rotorAxis, [0, 1, 0]);
+              const speed = typeof mesh.userData?.rotorSpeed === 'number' ? mesh.userData.rotorSpeed : 0.85;
+              sv.rotorPivot = pivot;
+              sv.rotorAxis = axis;
+              sv.rotorSpeed = speed;
+              sv.rotor = unpackMeshGeometry(mesh, pivot);
+            }
+          }
+          spiceVillage = sv;
+          continue;
+        }
+        if (root.name === 'Prop_FishShoal') {
+          const fs: FishShoalLayers = readStandardLayers(root);
+          for (const ch of root.children) {
+            if (!(ch as THREE.Mesh).isMesh) continue;
+            const mesh = ch as THREE.Mesh;
+            if (ch.name.endsWith('__fish_gold')) fs.fishGold = unpackMeshGeometry(mesh);
+            else if (ch.name.endsWith('__fish_silver')) fs.fishSilver = unpackMeshGeometry(mesh);
+          }
+          fishShoal = fs;
           continue;
         }
         const code = TILE_NODE_TO_CODE[root.name];
@@ -424,7 +533,7 @@ export function loadTileModels(): Promise<TileModelSet | null> {
         tiles[code] = entry;
       }
 
-      return { tiles, harbor };
+      return { tiles, harbor, pirateLair, spiceVillage, fishShoal };
     } finally {
       disposeSceneRaw(scene);
     }

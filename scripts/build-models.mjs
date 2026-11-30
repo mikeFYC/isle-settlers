@@ -69,6 +69,8 @@ const PIECE_SPECS = [
   { name: 'Piece_PirateShip', folder: '06-pirate-ship', targetTris: 3800 },
   { name: 'Piece_Robber', folder: '07-robber', targetTris: 2600 },
   { name: 'Piece_Road', folder: '08-road', targetTris: 1800 },
+  { name: 'Piece_Camel', folder: '18-camel', targetTris: 3200 },
+  { name: 'Piece_Bridge', folder: '19-bridge', targetTris: 3600 },
 ];
 
 const TILE_SPECS = [
@@ -81,6 +83,9 @@ const TILE_SPECS = [
   { name: 'Tile_Gold', folder: '15-gold', targetTris: 4400 },
   { name: 'Tile_Fog', folder: '16-fog', targetTris: 4300 },
   { name: 'Prop_Harbor', folder: '17-harbor', targetTris: 4100 },
+  { name: 'Prop_PirateLair', folder: '20-pirate-lair', targetTris: 3800 },
+  { name: 'Prop_SpiceVillage', folder: '21-spice-village', targetTris: 3600 },
+  { name: 'Prop_FishShoal', folder: '22-fish-shoal', targetTris: 3600 },
 ];
 
 function resolveAssetSource(upstream, kitGlb, spec) {

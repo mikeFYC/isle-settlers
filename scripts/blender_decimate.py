@@ -254,6 +254,90 @@ MATERIAL_PALETTE = {
     "Mat_Crate_Pine": ("#cfa46e", "#ad824d", 0.68, 0.00, "#000000", 0.0),
     "Mat_Sea_Moss_Stone": ("#5d6a52", "#45503b", 0.84, 0.00, "#000000", 0.0),
     "Mat_Win_WarmGlow": ("#ffd275", "#ffb23f", 0.18, 0.00, "#ff9924", 3.2),
+    # 18-camel .. 22-fish-shoal expansion materials
+    "Mat_Camel_Sandstone": ("#9e7950", "#785836", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Camel_DuneSand": ("#dfba78", "#c49852", 0.86, 0.00, "#000000", 0.0),
+    "Mat_Camel_Coat": ("#c98e46", "#a66c2b", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Camel_Cream": ("#e5c18a", "#cba168", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Camel_Mane": ("#663b1c", "#44250f", 0.85, 0.00, "#000000", 0.0),
+    "Mat_Camel_Pad": ("#4e3f34", "#382c24", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Camel_Nail": ("#261e18", "#16110d", 0.40, 0.00, "#000000", 0.0),
+    "Mat_Camel_Eye": ("#120e0c", "#080605", 0.06, 0.00, "#000000", 0.0),
+    "Mat_Camel_Brass": ("#ebb83c", "#c48b1a", 0.22, 0.90, "#000000", 0.0),
+    "Mat_Persian_Crimson": ("#a81c25", "#781018", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Persian_Gold": ("#f4c346", "#ce961c", 0.32, 0.75, "#000000", 0.0),
+    "Mat_Persian_Lapis": ("#1b4f91", "#103260", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Rattan_Woven": ("#b88646", "#8e6029", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Silk_Jade": ("#1d8c79", "#116354", 0.32, 0.00, "#000000", 0.0),
+    "Mat_Silk_Saffron": ("#f29e24", "#c97610", 0.34, 0.00, "#000000", 0.0),
+    "Mat_Silk_Amethyst": ("#712ea8", "#4c1b78", 0.34, 0.00, "#000000", 0.0),
+    "Mat_Porcelain_White": ("#f6f8fa", "#e4ebf2", 0.11, 0.00, "#000000", 0.0),
+    "Mat_Porcelain_Cobalt": ("#174796", "#0e2f69", 0.14, 0.00, "#000000", 0.0),
+    "Mat_Spice_Purple": ("#5e1d70", "#3e104d", 0.18, 0.20, "#000000", 0.0),
+    "Mat_Waterskin_Tan": ("#7d4c29", "#5c351a", 0.56, 0.00, "#000000", 0.0),
+    "Mat_Camel_LanternGlass": ("#ffc864", "#ff9e2c", 0.14, 0.00, "#ff7a14", 2.4),
+    "Mat_Camel_FlameOuter": ("#ff540a", "#d92b00", 0.18, 0.00, "#ff3300", 6.5),
+    "Mat_Camel_FlameInner": ("#fff8b4", "#ffd24d", 0.08, 0.00, "#ffbe14", 14.0),
+    "Mat_River_Water": ("#197f8f", "#105968", 0.08, 0.00, "#0b3c47", 0.14),
+    "Mat_River_Foam": ("#f2fbff", "#d4f0ff", 0.34, 0.00, "#d4f0ff", 0.30),
+    "Mat_Basalt_Core": ("#17191e", "#101216", 0.92, 0.00, "#000000", 0.0),
+    "Mat_Basalt_Dark": ("#3b424f", "#2c323d", 0.56, 0.06, "#000000", 0.0),
+    "Mat_Basalt_Slate": ("#515a69", "#3e4653", 0.53, 0.06, "#000000", 0.0),
+    "Mat_Basalt_Warm": ("#4e4845", "#3b3634", 0.58, 0.05, "#000000", 0.0),
+    "Mat_Basalt_Trim": ("#707987", "#59616e", 0.50, 0.07, "#000000", 0.0),
+    "Mat_Reef_Obsidian": ("#2f3642", "#202630", 0.38, 0.08, "#000000", 0.0),
+    "Mat_Barnacle_Rock": ("#878379", "#69655c", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Sea_Moss": ("#465c3f", "#31422c", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Lair_Water": ("#134e5e", "#0b3340", 0.14, 0.00, "#000000", 0.0),
+    "Mat_Lair_Foam": ("#f2f8fa", "#cfe4ea", 0.68, 0.00, "#d8f0f5", 0.08),
+    "Mat_Pirate_Black": ("#242129", "#17151b", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Bone_Ivory": ("#f1ead9", "#d8ceb8", 0.54, 0.00, "#000000", 0.0),
+    "Mat_Casemate_Fire": ("#ff6a00", "#d94200", 0.28, 0.00, "#ff7b00", 2.15),
+    "Mat_Coal_Ember": ("#8c2908", "#5c1602", 0.72, 0.00, "#ff5500", 2.4),
+    "Mat_Sandstone_Gold": ("#d8b47c", "#ba935a", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Terracotta_Inlay": ("#b85635", "#8f3c20", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Cedar_Carved": ("#6e3b20", "#4d2612", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Carpet_Crimson": ("#9e1b2e", "#73101f", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Carpet_Indigo": ("#1f2b6c", "#131b47", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Silk_Violet": ("#5c248c", "#3f1566", 0.34, 0.08, "#000000", 0.0),
+    "Mat_Silk_Plum": ("#8c2268", "#631448", 0.36, 0.08, "#000000", 0.0),
+    "Mat_Turquoise_Glaze": ("#1b9aaa", "#116d7a", 0.18, 0.00, "#000000", 0.0),
+    "Mat_Celadon_Glaze": ("#6fb398", "#4e8c74", 0.16, 0.00, "#000000", 0.0),
+    "Mat_Brass_Hammered": ("#e5b548", "#c28e24", 0.26, 0.88, "#000000", 0.0),
+    "Mat_Copper_Burnished": ("#d67449", "#a84e29", 0.28, 0.86, "#000000", 0.0),
+    "Mat_Spice_Saffron": ("#e83318", "#b81b0c", 0.78, 0.00, "#380800", 0.12),
+    "Mat_Spice_Turmeric": ("#f7b212", "#d48b06", 0.80, 0.00, "#362200", 0.10),
+    "Mat_Spice_Cinnamon": ("#914522", "#692d12", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Spice_Cardamom": ("#42a84e", "#2a7834", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Spice_Clove": ("#5c234c", "#3b1230", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Lantern_Glass_Warm": ("#ffa826", "#e85d12", 0.18, 0.00, "#ff9419", 2.6),
+    "Mat_Ember_Glow": ("#ff6214", "#c42508", 0.55, 0.00, "#ff550a", 2.8),
+    "Mat_Shoal_AbyssTeal": ("#0c4f63", "#073545", 0.15, 0.00, "#000000", 0.0),
+    "Mat_Shoal_EmeraldLagoon": ("#15989b", "#0d6f7a", 0.12, 0.00, "#0e737d", 0.07),
+    "Mat_Shoal_JadeShallows": ("#3ed4c2", "#22a89c", 0.14, 0.00, "#2cc2b0", 0.09),
+    "Mat_Shoal_CrystalFoam": ("#f4fcfd", "#d2eff5", 0.32, 0.00, "#e8f9fc", 0.06),
+    "Mat_Shoal_ReefRock": ("#706b60", "#524d44", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Coral_Rose": ("#f46358", "#c83b36", 0.50, 0.00, "#000000", 0.0),
+    "Mat_Coral_SunAmber": ("#f5a635", "#cf7818", 0.46, 0.00, "#000000", 0.0),
+    "Mat_Coral_Violet": ("#9e6ee6", "#6f40b8", 0.48, 0.00, "#000000", 0.0),
+    "Mat_Starfish_Ochre": ("#e84f2c", "#b53216", 0.56, 0.00, "#000000", 0.0),
+    "Mat_Seaweed_Kelp": ("#2b824c", "#195932", 0.28, 0.00, "#000000", 0.0),
+    "Mat_Pearl_Shell": ("#faf2e8", "#dfd0bc", 0.26, 0.16, "#000000", 0.0),
+    "Mat_Pearl_Luster": ("#fffcf7", "#e8e0f5", 0.08, 0.35, "#fff8eb", 0.10),
+    "Mat_Cork_Float": ("#c9945b", "#a3703b", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Brass_Lantern": ("#e0a93a", "#b37f1c", 0.22, 0.88, "#000000", 0.0),
+    "Mat_Buoy_WarmGlass": ("#ffca58", "#ff9b24", 0.12, 0.00, "#ff7e14", 2.65),
+    "Mat_Buoy_FlameCore": ("#fff7ad", "#ffd248", 0.06, 0.00, "#ffaa14", 9.8),
+    "Mat_Fish_CobaltBack": ("#145285", "#0b3459", 0.17, 0.74, "#000000", 0.0),
+    "Mat_Fish_CeruleanMid": ("#4ca4d4", "#2f7ca8", 0.16, 0.80, "#000000", 0.0),
+    "Mat_Fish_SilverFlank": ("#e4eff7", "#b8cfdf", 0.14, 0.88, "#000000", 0.0),
+    "Mat_Fish_IceFin": ("#9adff2", "#5cb0ca", 0.20, 0.46, "#000000", 0.0),
+    "Mat_GoldFish_BronzeBack": ("#cf5510", "#963506", 0.17, 0.78, "#000000", 0.0),
+    "Mat_GoldFish_AmberMid": ("#f59d2a", "#d47612", 0.16, 0.84, "#000000", 0.0),
+    "Mat_GoldFish_ChampagneBelly": ("#fef0ca", "#ebc275", 0.14, 0.88, "#000000", 0.0),
+    "Mat_GoldFish_RegalFin": ("#ffc436", "#e08410", 0.18, 0.80, "#000000", 0.0),
+    "Mat_Fish_GillRose": ("#c74646", "#8f2929", 0.34, 0.25, "#000000", 0.0),
+    "Mat_Fish_PupilObsidian": ("#10141c", "#080a0f", 0.05, 0.10, "#000000", 0.0),
 }
 
 GLOW_MATERIALS = {
@@ -297,6 +381,15 @@ GLOW_MATERIALS = {
     "Mat_Rune_StarGold",
     "Mat_Robber_Eye",
     "Mat_Win_WarmGlow",
+    "Mat_Camel_LanternGlass",
+    "Mat_Camel_FlameOuter",
+    "Mat_Camel_FlameInner",
+    "Mat_Casemate_Fire",
+    "Mat_Coal_Ember",
+    "Mat_Lantern_Glass_Warm",
+    "Mat_Ember_Glow",
+    "Mat_Buoy_WarmGlass",
+    "Mat_Buoy_FlameCore",
 }
 
 COOL_GLOW_MATERIALS = {
@@ -1060,11 +1153,31 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         cart_mid_bl = None
         cart_tan_bl = None
         cart_delta_bl = None
+        bridge_flag_inv_mat = None
+        bridge_flag_mounts = None
+        fish_gold_meshes = []
+        fish_gold_inv_mat = None
+        fish_silver_meshes = []
+        fish_silver_inv_mat = None
 
-        if name == "Prop_Harbor":
-            flag_rig = bpy.data.objects.get("Harbor_Flag_Rig")
+        if name in ("Prop_Harbor", "Prop_PirateLair"):
+            rig_name = "Harbor_Flag_Rig" if name == "Prop_Harbor" else "Lair_Flag_Rig"
+            flag_rig = bpy.data.objects.get(rig_name)
             if flag_rig is not None:
                 flag_pivot_override = flag_rig.matrix_world.to_translation().copy()
+
+        if name == "Piece_Bridge":
+            rig_l = bpy.data.objects.get("Bridge_FlagRig_L")
+            rig_r = bpy.data.objects.get("Bridge_FlagRig_R")
+            if rig_l is not None and rig_r is not None:
+                loc_l = rig_l.matrix_world.to_translation()
+                loc_r = rig_r.matrix_world.to_translation()
+                rot_l = rig_l.matrix_world.to_euler()
+                rot_r = rig_r.matrix_world.to_euler()
+                bridge_flag_mounts = [
+                    {"pivot": [round(loc_l.x, 5), round(loc_l.z, 5), round(-loc_l.y, 5)], "yaw": round(rot_l.z, 5)},
+                    {"pivot": [round(loc_r.x, 5), round(loc_r.z, 5), round(-loc_r.y, 5)], "yaw": round(rot_r.z, 5)},
+                ]
 
         if name == "Tile_Pasture":
             sheep_ref = bpy.data.objects.get("Pasture_Sheep_1_Body") or bpy.data.objects.get("Pasture_Sheep_0_Body")
@@ -1091,8 +1204,42 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if from_kit:
                 if oname.split(".")[0] != name:
                     continue
+            # Skip keyframe-collapsed (0.0005 scale) splash/ripple instances
+            if ("Crown_" in oname or "Ripple" in oname) and len(o.data.vertices) > 0:
+                nv = len(o.data.vertices)
+                step_v = max(1, nv // 16)
+                wvs = [o.matrix_world @ o.data.vertices[vi].co for vi in range(0, nv, step_v)]
+                span = max(
+                    max(p.x for p in wvs) - min(p.x for p in wvs),
+                    max(p.y for p in wvs) - min(p.y for p in wvs),
+                    max(p.z for p in wvs) - min(p.z for p in wvs),
+                )
+                if span < 0.008:
+                    continue
             if name == "Piece_City" and oname.startswith("City_Flag"):
                 flag_meshes.append(o)
+                continue
+            if name == "Piece_Bridge" and oname.startswith("Bridge_Flag_"):
+                if oname.startswith("Bridge_Flag_L"):
+                    flag_meshes.append(o)
+                    bridge_flag_inv_mat = o.matrix_world.inverted()
+                continue
+            if name == "Prop_PirateLair" and oname.startswith("Lair_PirateFlag"):
+                flag_meshes.append(o)
+                continue
+            if name == "Prop_SpiceVillage" and oname.startswith("Spice_Finial"):
+                explicit_rotor_meshes.append(o)
+                explicit_rotor_hub = o.matrix_world.to_translation().copy()
+                explicit_rotor_axis_three = [0.0, 1.0, 0.0]
+                explicit_rotor_speed = 0.85
+                continue
+            if name == "Prop_FishShoal" and oname.startswith("Shoal_Fish_"):
+                if oname.startswith("Shoal_Fish_0"):
+                    fish_gold_meshes.append(o)
+                    fish_gold_inv_mat = o.matrix_world.inverted()
+                elif oname.startswith("Shoal_Fish_2"):
+                    fish_silver_meshes.append(o)
+                    fish_silver_inv_mat = o.matrix_world.inverted()
                 continue
             if name == "Prop_Harbor":
                 if oname.startswith("Harbor_Banner"):
@@ -1165,6 +1312,8 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             + skiff_meshes
             + sheep_meshes
             + cart_meshes
+            + fish_gold_meshes
+            + fish_silver_meshes
         )
         raw_tris = 0
         for o in tracked_objs:
@@ -1194,7 +1343,11 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if explicit_rotor_meshes:
                 rotor_slices = extract_bmesh_slices_from_objects(explicit_rotor_meshes, flatten_center=False)
 
-        flag_slices = extract_bmesh_slices_from_objects(flag_meshes) if flag_meshes else {}
+        flag_slices = (
+            extract_bmesh_slices_from_objects(flag_meshes, root_inv_matrix=bridge_flag_inv_mat)
+            if flag_meshes
+            else {}
+        )
         crown_slices = extract_bmesh_slices_from_objects(crown_meshes) if crown_meshes else {}
         beacon_slices = extract_bmesh_slices_from_objects(beacon_meshes) if beacon_meshes else {}
         beam_slices = extract_bmesh_slices_from_objects(beam_meshes) if beam_meshes else {}
@@ -1209,6 +1362,16 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             for _, bm_c in cart_slices.values():
                 for v in bm_c.verts:
                     v.co += cart_delta_bl
+        fish_gold_slices = (
+            extract_bmesh_slices_from_objects(fish_gold_meshes, root_inv_matrix=fish_gold_inv_mat)
+            if fish_gold_meshes and fish_gold_inv_mat is not None
+            else {}
+        )
+        fish_silver_slices = (
+            extract_bmesh_slices_from_objects(fish_silver_meshes, root_inv_matrix=fish_silver_inv_mat)
+            if fish_silver_meshes and fish_silver_inv_mat is not None
+            else {}
+        )
 
         high_poly = raw_tris > int(target_tris * 1.6)
         main_counts = preclean_and_count_tris(main_slices, high_poly)
@@ -1220,12 +1383,14 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         skiff_counts = preclean_and_count_tris(skiff_slices, high_poly)
         sheep_counts = preclean_and_count_tris(sheep_slices, high_poly)
         cart_counts = preclean_and_count_tris(cart_slices, high_poly)
+        fish_gold_counts = preclean_and_count_tris(fish_gold_slices, high_poly)
+        fish_silver_counts = preclean_and_count_tris(fish_silver_slices, high_poly)
 
         # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
         rotor_cap = 1050 if name == "Tile_Fog" else 560
         sub_budget = 0
         if flag_counts:
-            sub_budget += min(240, sum(flag_counts.values()))
+            sub_budget += min(260, sum(flag_counts.values()))
         if crown_counts:
             sub_budget += min(480, sum(crown_counts.values()))
         if rotor_counts:
@@ -1240,6 +1405,10 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             sub_budget += min(380, sum(sheep_counts.values()))
         if cart_counts:
             sub_budget += min(340, sum(cart_counts.values()))
+        if fish_gold_counts:
+            sub_budget += min(380, sum(fish_gold_counts.values()))
+        if fish_silver_counts:
+            sub_budget += min(380, sum(fish_silver_counts.values()))
 
         main_budget = max(600, target_tris - sub_budget)
 
@@ -1262,7 +1431,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             return by_layer
 
         main_baked = bake_group(main_slices, main_counts, main_budget)
-        flag_baked = bake_group(flag_slices, flag_counts, 240) if flag_counts else None
+        flag_baked = bake_group(flag_slices, flag_counts, 260) if flag_counts else None
         crown_baked = bake_group(crown_slices, crown_counts, 480) if crown_counts else None
         rotor_baked = bake_group(rotor_slices, rotor_counts, rotor_cap) if rotor_counts else None
         beacon_baked = bake_group(beacon_slices, beacon_counts, 240) if beacon_counts else None
@@ -1270,6 +1439,8 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         skiff_baked = bake_group(skiff_slices, skiff_counts, 360) if skiff_counts else None
         sheep_baked = bake_group(sheep_slices, sheep_counts, 380, z_b=(0.0, 0.14)) if sheep_counts else None
         cart_baked = bake_group(cart_slices, cart_counts, 340) if cart_counts else None
+        fish_gold_baked = bake_group(fish_gold_slices, fish_gold_counts, 380, z_b=(-0.04, 0.04)) if fish_gold_counts else None
+        fish_silver_baked = bake_group(fish_silver_slices, fish_silver_counts, 380, z_b=(-0.04, 0.04)) if fish_silver_counts else None
 
         # Clear scene objects and construct clean export hierarchy for this asset
         for o in list(bpy.data.objects):
@@ -1309,15 +1480,36 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 out_tris += t
 
         if flag_baked:
-            flag_pivot = (
-                flag_pivot_override
-                if flag_pivot_override is not None
-                else (Vector((0.2189, 0.1061, 0.7960)) if name == "Prop_Harbor" else Vector((-0.1050, 0.0100, 0.6715)))
-            )
-            for role, bms in flag_baked.items():
-                if bms:
-                    _, t = build_layer_mesh_object(f"{name}__flag_{role}", bms, layer_mats[role], root_empty, pivot_bl=flag_pivot)
-                    out_tris += t
+            if name == "Piece_Bridge":
+                for role, bms in flag_baked.items():
+                    if bms:
+                        _, t = build_layer_mesh_object(
+                            f"{name}__flag_{role}",
+                            bms,
+                            layer_mats[role],
+                            root_empty,
+                            pivot_bl=None,
+                            extras={"flagMounts": bridge_flag_mounts} if bridge_flag_mounts else None,
+                        )
+                        out_tris += t
+            else:
+                flag_pivot = (
+                    flag_pivot_override
+                    if flag_pivot_override is not None
+                    else (
+                        Vector((0.2189, 0.1061, 0.7960))
+                        if name == "Prop_Harbor"
+                        else (
+                            Vector((0.0610, -0.00905, 0.74255))
+                            if name == "Prop_PirateLair"
+                            else Vector((-0.1050, 0.0100, 0.6715))
+                        )
+                    )
+                )
+                for role, bms in flag_baked.items():
+                    if bms:
+                        _, t = build_layer_mesh_object(f"{name}__flag_{role}", bms, layer_mats[role], root_empty, pivot_bl=flag_pivot)
+                        out_tris += t
 
         if crown_baked:
             crown_pivot = Vector((0.0, 0.0, 0.8320))
@@ -1417,6 +1609,22 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                         extras={"slideAxis": slide_axis_three, "slideAmp": 0.092},
                     )
                     out_tris += t
+
+        if fish_gold_baked:
+            fg_bms = []
+            for bms in fish_gold_baked.values():
+                fg_bms.extend(bms)
+            if fg_bms:
+                _, t = build_layer_mesh_object(f"{name}__fish_gold", fg_bms, mat_static, root_empty)
+                out_tris += t
+
+        if fish_silver_baked:
+            fs_bms = []
+            for bms in fish_silver_baked.values():
+                fs_bms.extend(bms)
+            if fs_bms:
+                _, t = build_layer_mesh_object(f"{name}__fish_silver", fs_bms, mat_static, root_empty)
+                out_tris += t
 
         tmp_blend = os.path.join(os.path.dirname(out_glb_path), f"_stage_{name}.blend")
         bpy.ops.wm.save_as_mainfile(filepath=tmp_blend)
