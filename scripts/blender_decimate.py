@@ -140,9 +140,9 @@ MATERIAL_PALETTE = {
     "Mat_Kiln_Ember_Wall": ("#cc440a", "#992804", 0.35, 0.00, "#ff4400", 2.4),
     "Mat_Kiln_Flame_Inner": ("#fff078", "#ffc424", 0.12, 0.00, "#ffba14", 9.5),
     "Mat_Kiln_Flame_Outer": ("#ff5514", "#d91800", 0.20, 0.00, "#ff3800", 4.8),
-    "Mat_Fields_GoldenEarth": ("#a67435", "#7d5320", 0.84, 0.00, "#000000", 0.0),
-    "Mat_Wheat_RipeGold": ("#f8c946", "#dba01f", 0.46, 0.00, "#000000", 0.0),
-    "Mat_Wheat_Stalk": ("#e3b444", "#c48e24", 0.55, 0.00, "#000000", 0.0),
+    "Mat_Fields_GoldenEarth": ("#dba23b", "#b88224", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Wheat_RipeGold": ("#ffd859", "#eab026", 0.44, 0.00, "#000000", 0.0),
+    "Mat_Wheat_Stalk": ("#f0be46", "#cf9826", 0.52, 0.00, "#000000", 0.0),
     "Mat_Slate_Shingle": ("#525a66", "#3c434d", 0.58, 0.00, "#000000", 0.0),
     "Mat_Shingle_Warm": ("#6e6055", "#54483f", 0.62, 0.00, "#000000", 0.0),
     "Mat_Glow_CandleCore": ("#ffe074", "#ffb028", 0.14, 0.00, "#ff7b08", 6.8),
@@ -209,8 +209,13 @@ MATERIAL_PALETTE = {
     "Mat_Gold_Ore_Rich": ("#ffd438", "#e8a212", 0.16, 0.95, "#6b4200", 0.26),
     "Mat_Gold_Border_Inlay": ("#f5bd33", "#d49517", 0.24, 0.92, "#4a2e00", 0.14),
     "Mat_Gold_Glint": ("#ffed85", "#ffc629", 0.10, 0.85, "#ffa605", 1.8),
+    "Mat_Cascade_Water": ("#1fa6bd", "#0a5162", 0.08, 0.08, "#0c5666", 0.08),
     "Mat_Creek_Water": ("#1791a6", "#0e6778", 0.08, 0.10, "#074854", 0.06),
+    "Mat_Lacy_Foam": ("#f2fcff", "#cdeef8", 0.36, 0.00, "#b8eeff", 0.35),
     "Mat_Water_Foam": ("#f2fcff", "#c8eef8", 0.40, 0.00, "#b5ecff", 0.32),
+    "Mat_Wet_Riverbed": ("#4d4132", "#28383b", 0.34, 0.00, "#000000", 0.0),
+    "Mat_Wet_Pebble_Bank": ("#443c31", "#2c2720", 0.32, 0.00, "#000000", 0.0),
+    "Mat_Wet_Moss_Rock": ("#35452c", "#222e1d", 0.42, 0.00, "#000000", 0.0),
     "Mat_River_Pebble": ("#6f685f", "#4f4a43", 0.42, 0.00, "#000000", 0.0),
     "Mat_Magnetite_Sand": ("#2c2b30", "#1c1b20", 0.36, 0.35, "#000000", 0.0),
     "Mat_Slate_Canyon": ("#4c535e", "#343942", 0.68, 0.00, "#000000", 0.0),
@@ -218,16 +223,21 @@ MATERIAL_PALETTE = {
     "Mat_Wood_Cedar": ("#a67246", "#845531", 0.60, 0.00, "#000000", 0.0),
     "Mat_Wood_Oak_Dark": ("#5c3c25", "#422918", 0.70, 0.00, "#000000", 0.0),
     "Mat_Alpine_Pine": ("#2e5c38", "#1d3f25", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Alpine_Massif": ("#ffffff", "#ffffff", 0.72, 0.00, "#000000", 0.0),
     "Mat_Beacon_Core": ("#fff59e", "#ffd24d", 0.12, 0.00, "#ffa014", 6.8),
     "Mat_Beacon_Ember": ("#b84814", "#802b06", 0.30, 0.00, "#ff5b00", 2.2),
     "Mat_Beacon_Halo": ("#ffc466", "#ff8c24", 0.18, 0.00, "#ff6608", 3.2),
+    "Mat_Beacon_Beam": ("#ffe28a", "#ffb742", 0.20, 0.00, "#ffaa28", 1.8),
     "Mat_Buoy_Bronze": ("#8f5930", "#663c1d", 0.38, 0.72, "#000000", 0.0),
     "Mat_Compass_Brass": ("#d4a146", "#a87620", 0.28, 0.78, "#000000", 0.0),
     "Mat_Copper_Patina": ("#3f8c7e", "#2b665b", 0.52, 0.30, "#000000", 0.0),
+    "Mat_Copper_Verdigris": ("#3f8c7d", "#296358", 0.50, 0.32, "#000000", 0.0),
     "Mat_Fog_Abyss": ("#143d59", "#0d2b40", 0.32, 0.00, "#000000", 0.0),
     "Mat_Fog_Cloud_Deep": ("#c2dbed", "#9fbdd8", 0.90, 0.00, "#000000", 0.0),
     "Mat_Fog_Cloud_High": ("#f2f7fc", "#dde9f5", 0.90, 0.00, "#000000", 0.0),
     "Mat_Fog_Cloud_Mid": ("#ddebf7", "#c0d6ea", 0.90, 0.00, "#000000", 0.0),
+    "Mat_Fog_Veil": ("#e8f3fc", "#bdd4e8", 0.88, 0.00, "#000000", 0.0),
+    "Mat_Sea_Spindrift": ("#eff9ff", "#c7e7f5", 0.55, 0.00, "#000000", 0.0),
     "Mat_Fog_Sea_Rich": ("#1d6180", "#144761", 0.32, 0.00, "#000000", 0.0),
     "Mat_Fog_Shall_Turq": ("#29859c", "#1d6578", 0.28, 0.00, "#000000", 0.0),
     "Mat_Fog_Vortex_Ocean": ("#1f6c87", "#082236", 0.14, 0.00, "#000000", 0.0),
@@ -239,8 +249,11 @@ MATERIAL_PALETTE = {
     "Mat_Rune_StarGold": ("#ffe580", "#ffc130", 0.18, 0.00, "#ffaa18", 3.4),
     "Mat_Sea_Foam": ("#ebf7fc", "#c9e4f0", 0.65, 0.00, "#000000", 0.0),
     "Mat_Harbor_Navy": ("#22568a", "#163b61", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Harbor_Water": ("#1b6a82", "#0f4759", 0.14, 0.06, "#000000", 0.0),
+    "Mat_Grain_Gold": ("#e5b43c", "#bd8a1e", 0.72, 0.00, "#000000", 0.0),
     "Mat_Crate_Pine": ("#cfa46e", "#ad824d", 0.68, 0.00, "#000000", 0.0),
     "Mat_Sea_Moss_Stone": ("#5d6a52", "#45503b", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Win_WarmGlow": ("#ffd275", "#ffb23f", 0.18, 0.00, "#ff9924", 3.2),
 }
 
 GLOW_MATERIALS = {
@@ -283,6 +296,7 @@ GLOW_MATERIALS = {
     "Mat_Gold_Glint",
     "Mat_Rune_StarGold",
     "Mat_Robber_Eye",
+    "Mat_Win_WarmGlow",
 }
 
 COOL_GLOW_MATERIALS = {
@@ -291,6 +305,15 @@ COOL_GLOW_MATERIALS = {
     "Mat_Crystal_Core_2",
     "Mat_Crystal_Core_Cart",
     "Mat_Rune_Aqua",
+}
+
+VEIL_MATERIALS = {
+    "Mat_Fog_Veil",
+    "Mat_Sea_Spindrift",
+}
+
+BEAM_MATERIALS = {
+    "Mat_Beacon_Beam",
 }
 
 RESOURCE_CENTER_CLEAR_TILES = {
@@ -412,6 +435,10 @@ def layer_for_material(asset_name, mat_name):
             return "tint"
         if base == "Mat_Ore_Crystal":
             return "track"
+    if base in VEIL_MATERIALS:
+        return "veil"
+    if base in BEAM_MATERIALS:
+        return "beam"
     if base in COOL_GLOW_MATERIALS:
         return "coolglow"
     if base in GLOW_MATERIALS:
@@ -419,7 +446,14 @@ def layer_for_material(asset_name, mat_name):
     return "static"
 
 
-def make_export_material(name, roughness=0.68, metallic=0.06, emissive=(0.0, 0.0, 0.0), emissive_strength=0.0):
+def make_export_material(
+    name,
+    roughness=0.68,
+    metallic=0.06,
+    emissive=(0.0, 0.0, 0.0),
+    emissive_strength=0.0,
+    use_alpha=False,
+):
     mat = bpy.data.materials.get(name)
     if mat is None:
         mat = bpy.data.materials.new(name=name)
@@ -435,6 +469,9 @@ def make_export_material(name, roughness=0.68, metallic=0.06, emissive=(0.0, 0.0
         bsdf.inputs["Emission Color"].default_value = (emissive[0], emissive[1], emissive[2], 1.0)
         bsdf.inputs["Emission Strength"].default_value = emissive_strength
     mat.node_tree.links.new(vcol.outputs["Color"], bsdf.inputs["Base Color"])
+    if use_alpha:
+        mat.surface_render_method = 'BLENDED'
+        mat.node_tree.links.new(vcol.outputs["Alpha"], bsdf.inputs["Alpha"])
     mat.node_tree.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
 
@@ -504,20 +541,121 @@ def compute_pca_smallest_axis(coords):
     return axis
 
 
-def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False):
+def smoothstep01(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / max(1e-6, e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def pasture_meadow_z(x, y):
+    """Exact ground height function matching `12-pasture/pasture_terrain.py`."""
+    r = math.hypot(x, y)
+    if r <= 0.258:
+        return 0.214
+    ang = math.atan2(y, x)
+    rel = ((ang + math.pi / 6.0) % (math.pi / 3.0)) - math.pi / 6.0
+    rmax = (0.885 * math.cos(math.pi / 6.0)) / max(0.5, math.cos(rel))
+    blend_in = smoothstep01(0.258, 0.345, r)
+    blend_out = 1.0 - smoothstep01(rmax - 0.125, rmax - 0.015, r)
+    env = blend_in * blend_out
+    knoll_nw = 0.082 * math.exp(-((x + 0.26) ** 2 + (y - 0.46) ** 2) / 0.115)
+    swell_e = 0.044 * math.exp(-((x - 0.38) ** 2 + (y - 0.14) ** 2) / 0.140)
+    swell_sw = 0.038 * math.exp(-((x + 0.28) ** 2 + (y + 0.34) ** 2) / 0.150)
+    micro = 0.012 * noise.noise(Vector((x * 3.8 + 2.1, y * 3.8 - 1.4, 0.5)))
+    return 0.205 + env * (0.028 + knoll_nw + swell_e + swell_sw + micro)
+
+
+PASTURE_SHEEP_SPECS = [
+    # (deg_a, deg_b, r_a, r_b, scale_s, phase_off, strides, hop_h)
+    (-112.0,  -64.0, 0.522, 0.515, 1.06, 0.00, 4, 0.021),
+    (-170.0, -126.0, 0.515, 0.525, 1.00, 0.21, 4, 0.017),
+    (-146.0,  -82.0, 0.362, 0.370, 0.80, 0.43, 5, 0.030),
+    ( -46.0,   -8.0, 0.485, 0.495, 0.98, 0.63, 4, 0.019),
+    (  53.0,   84.0, 0.418, 0.440, 1.02, 0.82, 3, 0.019),
+]
+
+
+def build_pasture_sheep_arcs_metadata():
+    """Pre-samples meadow height along each of the 5 sheep arcs for zero-float hoof tracking in Three.js."""
+    arcs = []
+    for deg_a, deg_b, r_a, r_b, sc, ph, strides, hop_h in PASTURE_SHEEP_SPECS:
+        zs = []
+        for si in range(5):
+            u = si / 4.0
+            ang = math.radians(deg_a + (deg_b - deg_a) * u)
+            rr = r_a + (r_b - r_a) * u
+            zs.append(round(pasture_meadow_z(rr * math.cos(ang), rr * math.sin(ang)) - 0.002, 5))
+        arcs.append({
+            "degA": deg_a,
+            "degB": deg_b,
+            "rA": r_a,
+            "rB": r_b,
+            "scale": sc,
+            "phase": ph,
+            "strides": strides,
+            "hop": hop_h,
+            "heights": zs,
+        })
+    return arcs
+
+
+AUTHORED_RGBA_MATERIALS = {
+    "Mat_Alpine_Massif",
+    "Mat_Fog_Veil",
+    "Mat_Sea_Spindrift",
+    "Mat_Beacon_Beam",
+}
+
+WATER_MASK_MATERIALS = {
+    "Mat_Cascade_Water",
+    "Mat_Creek_Water",
+}
+
+
+def inspect_mesh_color_source(me):
     """
-    Collects world-transformed faces grouped by material object, returning:
-      dict[mat_name] -> (mat_ref, bmesh_instance)
+    Detects authored display vertex-color attributes on an imported glTF mesh
+    (ignoring internal shader-mask `Color` attributes on Hills/Fields/Fog sea base):
+      - Returns ('water_mask', attr) when `15-gold` `Color.001` (`Col_Water`: R=foam, G=depth) is present
+      - Returns ('rgba', attr) when `me` uses `AUTHORED_RGBA_MATERIALS` (`Mountains_Massif`, `Fog_Cloud_*`, `Fog_Beacon_Beam`)
+      - Returns (None, None) otherwise so `MATERIAL_PALETTE` bakes true material colors cleanly
     """
+    if not hasattr(me, "color_attributes") or len(me.color_attributes) == 0:
+        return None, None
+
+    mat_names = {m.name.split(".")[0] for m in me.materials if m is not None}
+    if (mat_names & WATER_MASK_MATERIALS) and "Color.001" in me.color_attributes:
+        return "water_mask", me.color_attributes["Color.001"]
+
+    if not (mat_names & AUTHORED_RGBA_MATERIALS):
+        return None, None
+
+    attr = me.color_attributes.get("Color") or me.color_attributes.get("Col")
+    if attr is None or len(attr.data) == 0:
+        return None, None
+    return "rgba", attr
+
+
+def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False, root_inv_matrix=None):
+    """
+    Collects transformed faces grouped by material object, preserving authored `COLOR_0`
+    (`Mountains_Massif`, `Fog_Cloud_*`, `Fog_Beacon_Beam`, `Gold_*_Water`) in a `SrcCol` loop layer.
+    """
+    shallow_w = hex_to_linear_rgb("#22b4c9")
+    deep_w = hex_to_linear_rgb("#074454")
+    foam_w = hex_to_linear_rgb("#f4fdff")
+
     slices = {}
     for obj in mesh_objs:
         me = obj.data
         if len(me.polygons) == 0:
             continue
-        # Remove shape keys cleanly soBasis geometry is used
         if me.shape_keys:
             obj.shape_key_clear()
-        xw = obj.matrix_world.copy()
+
+        vcol_kind, vcol_attr = inspect_mesh_color_source(me)
+        vcol_domain = vcol_attr.domain if vcol_attr is not None else None
+
+        xw = (root_inv_matrix @ obj.matrix_world) if root_inv_matrix is not None else obj.matrix_world.copy()
         bm_src = bmesh.new()
         bm_src.from_mesh(me)
         bmesh.ops.transform(bm_src, matrix=xw, verts=bm_src.verts)
@@ -529,8 +667,15 @@ def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False):
                     t = t * t * (3.0 - 2.0 * t)
                     v.co.z = 0.214 * (1.0 - t) + v.co.z * t
         bm_src.faces.ensure_lookup_table()
+        bm_src.verts.ensure_lookup_table()
         mats = list(me.materials)
-        for f in bm_src.faces:
+
+        loop_cursor = 0
+        for fi, f in enumerate(bm_src.faces):
+            n_loops = len(f.verts)
+            poly_loop_start = me.polygons[fi].loop_start if fi < len(me.polygons) else loop_cursor
+            loop_cursor += n_loops
+
             mat_ref = mats[f.material_index] if 0 <= f.material_index < len(mats) else None
             if mat_ref is None and obj.name.startswith("Icosphere"):
                 continue
@@ -538,15 +683,57 @@ def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False):
             if key not in slices:
                 slices[key] = (mat_ref, bmesh.new())
             bm_dst = slices[key][1]
+            src_layer = bm_dst.loops.layers.color.get("SrcCol")
+            if vcol_kind is not None and src_layer is None:
+                src_layer = bm_dst.loops.layers.color.new("SrcCol")
+                # Backfill any previously added faces in this slice with identity white
+                for pf in bm_dst.faces:
+                    for pl in pf.loops:
+                        pl[src_layer] = (1.0, 1.0, 1.0, 1.0)
+
             new_vs = [bm_dst.verts.new(v.co) for v in f.verts]
             try:
                 nf = bm_dst.faces.new(new_vs)
                 nf.smooth = f.smooth
+                if src_layer is not None:
+                    if vcol_kind is None:
+                        for dl in nf.loops:
+                            dl[src_layer] = (1.0, 1.0, 1.0, 1.0)
+                    else:
+                        is_cascade = (key == "Mat_Cascade_Water")
+                        for li, (sv, dl) in enumerate(zip(f.verts, nf.loops)):
+                            idx = (poly_loop_start + li) if vcol_domain == 'CORNER' else sv.index
+                            raw = vcol_attr.data[idx].color
+                            if vcol_kind == "water_mask":
+                                foam_m = float(raw[0])
+                                depth_m = max(0.0, min(1.0, float(raw[1])))
+                                f_mix = smoothstep01(0.26, 0.74, foam_m)
+                                if is_cascade:
+                                    f_mix = min(1.0, f_mix + 0.18 * smoothstep01(0.08, 0.52, foam_m))
+                                d_mix = depth_m * 0.78
+                                wr = shallow_w[0] * (1.0 - d_mix) + deep_w[0] * d_mix
+                                wg = shallow_w[1] * (1.0 - d_mix) + deep_w[1] * d_mix
+                                wb = shallow_w[2] * (1.0 - d_mix) + deep_w[2] * d_mix
+                                dl[src_layer] = (
+                                    wr * (1.0 - f_mix) + foam_w[0] * f_mix,
+                                    wg * (1.0 - f_mix) + foam_w[1] * f_mix,
+                                    wb * (1.0 - f_mix) + foam_w[2] * f_mix,
+                                    1.0,
+                                )
+                            else:
+                                dl[src_layer] = (
+                                    max(0.0, min(1.0, float(raw[0]))),
+                                    max(0.0, min(1.0, float(raw[1]))),
+                                    max(0.0, min(1.0, float(raw[2]))),
+                                    max(0.0, min(1.0, float(raw[3]))),
+                                )
             except ValueError:
                 pass
         bm_src.free()
+
     for key, (_, bm_dst) in slices.items():
-        bmesh.ops.remove_doubles(bm_dst, verts=bm_dst.verts, dist=1e-4)
+        if key not in VEIL_MATERIALS and key not in BEAM_MATERIALS:
+            bmesh.ops.remove_doubles(bm_dst, verts=bm_dst.verts, dist=1e-4)
         bmesh.ops.recalc_face_normals(bm_dst, faces=bm_dst.faces)
     return slices
 
@@ -555,7 +742,8 @@ def preclean_and_count_tris(slices, high_poly):
     """Welds micro-bevels and dissolves coplanar faces before proportional decimation."""
     tri_counts = {}
     for key, (_, bm) in slices.items():
-        if high_poly and len(bm.faces) > 600:
+        has_src_vcol = bm.loops.layers.color.get("SrcCol") is not None
+        if high_poly and len(bm.faces) > 600 and not has_src_vcol and key not in VEIL_MATERIALS and key not in BEAM_MATERIALS:
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0020)
             bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7.0), verts=bm.verts, edges=bm.edges)
         bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -565,11 +753,14 @@ def preclean_and_count_tris(slices, high_poly):
 
 
 def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds):
-    """Decimates a single-material bmesh to `target_tris` and bakes rich `Col` vertex colors."""
+    """Decimates a single-material bmesh to `target_tris` and bakes/preserves rich `Col` vertex colors."""
     cur_tris = len(bm.faces)
     if cur_tris == 0:
         bm.free()
         return None
+
+    has_src_vcol = bm.loops.layers.color.get("SrcCol") is not None
+    protect_shells = has_src_vcol or layer_role in ("veil", "beam")
 
     tmp_me = bpy.data.meshes.new(f"_tmp_{key}")
     bm.to_mesh(tmp_me)
@@ -587,36 +778,37 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
         mod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
-        # Intra-material shell weld pass when hundreds of disconnected bricks/shingles cap topological collapse
-        for weld_d in (0.0065, 0.013):
-            rem_tris = len(tmp_obj.data.polygons)
-            if rem_tris <= max(40, int(target_tris * 1.12)):
-                break
-            bm_w = bmesh.new()
-            bm_w.from_mesh(tmp_obj.data)
-            bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=weld_d)
-            bmesh.ops.triangulate(bm_w, faces=bm_w.faces)
-            bm_w.to_mesh(tmp_obj.data)
-            bm_w.free()
-            rem_tris = len(tmp_obj.data.polygons)
-            if rem_tris > target_tris and rem_tris > 32:
-                bpy.context.view_layer.objects.active = tmp_obj
-                mod2 = tmp_obj.modifiers.new(name="Dec2", type='DECIMATE')
-                mod2.decimate_type = 'COLLAPSE'
-                mod2.ratio = max(0.03, min(1.0, target_tris / float(rem_tris)))
-                mod2.use_collapse_triangulate = True
-                bpy.ops.object.modifier_apply(modifier=mod2.name)
+        # Intra-material shell weld pass ONLY for discrete brick/shingle assemblies (never multi-shell clouds/beams/massif!)
+        if not protect_shells:
+            for weld_d in (0.0065, 0.013):
+                rem_tris = len(tmp_obj.data.polygons)
+                if rem_tris <= max(40, int(target_tris * 1.12)):
+                    break
+                bm_w = bmesh.new()
+                bm_w.from_mesh(tmp_obj.data)
+                bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=weld_d)
+                bmesh.ops.triangulate(bm_w, faces=bm_w.faces)
+                bm_w.to_mesh(tmp_obj.data)
+                bm_w.free()
+                rem_tris = len(tmp_obj.data.polygons)
+                if rem_tris > target_tris and rem_tris > 32:
+                    bpy.context.view_layer.objects.active = tmp_obj
+                    mod2 = tmp_obj.modifiers.new(name="Dec2", type='DECIMATE')
+                    mod2.decimate_type = 'COLLAPSE'
+                    mod2.ratio = max(0.03, min(1.0, target_tris / float(rem_tris)))
+                    mod2.use_collapse_triangulate = True
+                    bpy.ops.object.modifier_apply(modifier=mod2.name)
 
-    # Split sharp edges (> 44 deg) so stone blocks & low-poly chamfers have crisp normals
     bm_out = bmesh.new()
     bm_out.from_mesh(tmp_obj.data)
     bmesh.ops.triangulate(bm_out, faces=bm_out.faces)
-    sharp_edges = [
-        e for e in bm_out.edges
-        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(44.0)
-    ]
-    if sharp_edges:
-        bmesh.ops.split_edges(bm_out, edges=sharp_edges)
+    if layer_role not in ("veil", "beam"):
+        sharp_edges = [
+            e for e in bm_out.edges
+            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(44.0)
+        ]
+        if sharp_edges:
+            bmesh.ops.split_edges(bm_out, edges=sharp_edges)
     for f in bm_out.faces:
         f.smooth = True
     bmesh.ops.recalc_face_normals(bm_out, faces=bm_out.faces)
@@ -625,6 +817,7 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
     z_min, z_max = z_bounds
     z_span = max(0.05, z_max - z_min)
 
+    src_col_layer = bm_out.loops.layers.color.get("SrcCol")
     col_layer = bm_out.loops.layers.color.new("Col")
     for f in bm_out.faces:
         fnz = f.normal.z
@@ -634,18 +827,56 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
             nval = max(0.0, min(1.0, nval))
             ao = 0.89 + 0.13 * max(0.0, min(1.0, (co.z - z_min) / z_span))
             top_lift = 0.95 + 0.08 * max(0.0, fnz)
+            alpha = 1.0
 
-            if layer_role in ("tint", "track"):
-                # Neutral white with crisp shingle/fold luminance relief so InstancedMesh.setColorAt stays vivid
+            if layer_role in ("veil", "beam") and src_col_layer is not None:
+                sc = loop[src_col_layer]
+                sr = max(0.0, min(1.0, float(sc[0])))
+                sg = max(0.0, min(1.0, float(sc[1])))
+                sb = max(0.0, min(1.0, float(sc[2])))
+                sa = max(0.0, min(1.0, float(sc[3])))
+                if layer_role == "beam":
+                    # Vivid warm Tyndall Fresnel searchlight cone fading smoothly to alpha=0 at tip
+                    r = min(1.0, 0.45 + 0.55 * (sr ** 0.70))
+                    g = min(1.0, 0.34 + 0.54 * (sg ** 0.75))
+                    b = min(1.0, 0.14 + 0.42 * (sb ** 0.80))
+                    alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.72) * 2.15)
+                elif key == "Mat_Fog_Veil":
+                    # Luminous pearl-slate floating marine cloud banks with feathered edges
+                    r = min(1.0, 0.28 + 0.72 * (sr ** 0.74))
+                    g = min(1.0, 0.33 + 0.67 * (sg ** 0.74))
+                    b = min(1.0, 0.39 + 0.61 * (sb ** 0.74))
+                    alpha = 0.0 if sa <= 0.004 else min(0.88, (sa ** 0.68) * 1.48)
+                else:
+                    r, g, b = sr, sg, sb
+                    alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.75) * 1.25)
+            elif layer_role in ("tint", "track"):
                 lum = max(0.82, min(1.0, (0.90 + 0.10 * nval) * top_lift))
                 r, g, b = lum, lum, lum
             elif layer_role in ("glow", "coolglow"):
-                # Rich warm candle/torch/kiln or cool sapphire/aqua hue baked per material
                 r = min(1.0, main_lin[0] * 0.58 + em_lin[0] * 0.62)
                 g = min(1.0, main_lin[1] * 0.58 + em_lin[1] * 0.58)
                 b = min(1.0, main_lin[2] * 0.58 + em_lin[2] * 0.58)
+            elif src_col_layer is not None:
+                # Preserve authored multi-color `COLOR_0` (`Mountains_Massif` rock/snow/scree/moss or baked `Col_Water`)
+                sc = loop[src_col_layer]
+                sr, sg, sb = max(0.0, float(sc[0])), max(0.0, float(sc[1])), max(0.0, float(sc[2]))
+                if key == "Mat_Alpine_Massif":
+                    # Gentle shadow midtone lift so dark slate crags & snow tongues both read crisply in board lighting
+                    r = min(1.0, (sr ** 0.86) * top_lift)
+                    g = min(1.0, (sg ** 0.86) * top_lift)
+                    b = min(1.0, (sb ** 0.86) * top_lift)
+                elif key in ("Mat_Cascade_Water", "Mat_Creek_Water"):
+                    sheen = 0.98 + 0.10 * max(0.0, fnz)
+                    r = min(1.0, sr * sheen)
+                    g = min(1.0, sg * sheen)
+                    b = min(1.0, sb * sheen)
+                else:
+                    # Multiply authored vertex colors by material palette tint when non-white
+                    r = min(1.0, sr * main_lin[0] * top_lift)
+                    g = min(1.0, sg * main_lin[1] * top_lift)
+                    b = min(1.0, sb * main_lin[2] * top_lift)
             elif key == "Mat_Fog_Vortex_Ocean":
-                # Preserve exact abyssal whirlpool gradient from vortex eye (-0.025, -0.015) to turquoise outer swells
                 rv = math.hypot(co.x + 0.025, co.y + 0.015)
                 u_rad = max(0.0, min(1.0, (rv - 0.05) / 0.66))
                 swirl = 0.5 + 0.5 * math.sin(5.0 * math.atan2(co.y + 0.015, co.x + 0.025) - 9.0 * math.log(rv + 0.14))
@@ -657,7 +888,6 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
                 r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
                 g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)
                 b = main_lin[2] * (1.0 - nval * 0.65) + alt_lin[2] * (nval * 0.65)
-                # Give metallic surfaces (steel/gold/iron) bright directional sheen so they read clearly without heavy IBL
                 if metal >= 0.5:
                     sheen = 1.06 + 0.20 * max(0.0, fnz)
                     r, g, b = r * sheen, g * sheen, b * sheen
@@ -665,7 +895,10 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
                     r, g, b = r * ao * top_lift, g * ao * top_lift, b * ao * top_lift
                 r, g, b = min(1.0, r), min(1.0, g), min(1.0, b)
 
-            loop[col_layer] = (r, g, b, 1.0)
+            loop[col_layer] = (r, g, b, alpha)
+
+    if src_col_layer is not None:
+        bm_out.loops.layers.color.remove(src_col_layer)
 
     bpy.data.objects.remove(tmp_obj, do_unlink=True)
     bpy.data.meshes.remove(tmp_me)
@@ -803,23 +1036,49 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
 
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=src_glb)
+        bpy.context.view_layer.update()
 
-        # Nudge Pasture_Sheep_3 slightly outward (+3.8cm, -1.5cm) so its fluffy flank stays 100% clear of the r=0.25 number token!
-        if name == "Tile_Pasture":
-            sheep3 = bpy.data.objects.get("Pasture_Sheep_3_Body")
-            if sheep3 is not None:
-                sheep3.location.x += 0.038
-                sheep3.location.y -= 0.015
-                bpy.context.view_layer.update()
-
-        # Collect candidate mesh objects for this asset
+        # Collect candidate mesh objects & animated sub-assemblies for this asset
         all_meshes = []
         flag_meshes = []
+        flag_pivot_override = None
         crown_meshes = []
         explicit_rotor_meshes = []
         explicit_rotor_hub = None
         explicit_rotor_axis_three = None
         explicit_rotor_speed = 1.1
+
+        beacon_meshes = []
+        beacon_pivot_bl = None
+        beacon_speed = 0.95
+        beam_meshes = []
+        skiff_meshes = []
+        skiff_pivot_bl = None
+        sheep_meshes = []
+        sheep_inv_mat = None
+        cart_meshes = []
+        cart_mid_bl = None
+        cart_tan_bl = None
+        cart_delta_bl = None
+
+        if name == "Prop_Harbor":
+            flag_rig = bpy.data.objects.get("Harbor_Flag_Rig")
+            if flag_rig is not None:
+                flag_pivot_override = flag_rig.matrix_world.to_translation().copy()
+
+        if name == "Tile_Pasture":
+            sheep_ref = bpy.data.objects.get("Pasture_Sheep_1_Body") or bpy.data.objects.get("Pasture_Sheep_0_Body")
+            if sheep_ref is not None:
+                sheep_inv_mat = sheep_ref.matrix_world.inverted()
+
+        if name == "Tile_Mountains":
+            cart_ref = bpy.data.objects.get("Mountains_Cart_Body")
+            if cart_ref is not None:
+                cart_loc = cart_ref.matrix_world.to_translation().copy()
+                cart_tan_bl = (cart_ref.matrix_world.to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+                # Imported frame 0 sits at ds = -0.088 along TRACK_TAN; shift +0.088 to exact rail midpoint S_CART_MID
+                cart_delta_bl = cart_tan_bl * 0.088
+                cart_mid_bl = cart_loc + cart_delta_bl
 
         for o in list(bpy.data.objects):
             if o.type != 'MESH':
@@ -835,9 +1094,19 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if name == "Piece_City" and oname.startswith("City_Flag"):
                 flag_meshes.append(o)
                 continue
-            if name == "Prop_Harbor" and oname.startswith("Harbor_Banner"):
-                flag_meshes.append(o)
-                continue
+            if name == "Prop_Harbor":
+                if oname.startswith("Harbor_Banner"):
+                    flag_meshes.append(o)
+                    continue
+                if oname.startswith("Harbor_BeaconRotor"):
+                    beacon_meshes.append(o)
+                    beacon_pivot_bl = o.matrix_world.to_translation().copy()
+                    beacon_speed = 1.15
+                    continue
+                if oname.startswith("Harbor_Rowboat"):
+                    skiff_meshes.append(o)
+                    skiff_pivot_bl = o.matrix_world.to_translation().copy()
+                    continue
             if name == "Piece_Metropolis" and (
                 oname.startswith("Metro_Astrolabe") or oname.startswith("Metro_Crown")
             ):
@@ -858,23 +1127,54 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 explicit_rotor_axis_three = [round(ax_bl.x, 5), round(ax_bl.z, 5), round(-ax_bl.y, 5)]
                 explicit_rotor_speed = -1.65
                 continue
-            if name == "Tile_Fog" and oname.startswith("Fog_Cloud_"):
-                explicit_rotor_meshes.append(o)
-                explicit_rotor_hub = Vector((-0.025, -0.015, 0.16))
-                explicit_rotor_axis_three = [0.0, 1.0, 0.0]
-                explicit_rotor_speed = 0.18
+            if name == "Tile_Fog":
+                if oname.startswith("Fog_Cloud_") or oname.startswith("Fog_Mist_Veil_"):
+                    explicit_rotor_meshes.append(o)
+                    explicit_rotor_hub = Vector((-0.025, -0.015, 0.30))
+                    explicit_rotor_axis_three = [0.0, 1.0, 0.0]
+                    explicit_rotor_speed = 0.14
+                    continue
+                if oname.startswith("Fog_Beacon_Rotor"):
+                    beacon_meshes.append(o)
+                    beacon_pivot_bl = o.matrix_world.to_translation().copy()
+                    beacon_speed = 0.92
+                    continue
+                if oname.startswith("Fog_Beacon_Beam"):
+                    beam_meshes.append(o)
+                    if beacon_pivot_bl is None:
+                        beacon_pivot_bl = o.matrix_world.to_translation().copy()
+                    continue
+            if name == "Tile_Pasture" and oname.startswith("Pasture_Sheep_"):
+                if sheep_inv_mat is not None and oname.startswith("Pasture_Sheep_1_"):
+                    sheep_meshes.append(o)
+                continue
+            if name == "Tile_Mountains" and cart_mid_bl is not None and (
+                oname.startswith("Mountains_Cart_") or oname.startswith("Mountains_Wheel_")
+            ):
+                cart_meshes.append(o)
                 continue
             all_meshes.append(o)
 
+        tracked_objs = (
+            all_meshes
+            + flag_meshes
+            + crown_meshes
+            + explicit_rotor_meshes
+            + beacon_meshes
+            + beam_meshes
+            + skiff_meshes
+            + sheep_meshes
+            + cart_meshes
+        )
         raw_tris = 0
-        for o in all_meshes + flag_meshes + crown_meshes + explicit_rotor_meshes:
+        for o in tracked_objs:
             o.data.calc_loop_triangles()
             raw_tris += len(o.data.loop_triangles)
 
         # Compute overall Z bounds for vertical AO gradient
         zs = [
             (o.matrix_world @ v.co).z
-            for o in (all_meshes + flag_meshes + crown_meshes + explicit_rotor_meshes)
+            for o in (all_meshes + flag_meshes + crown_meshes + explicit_rotor_meshes + beacon_meshes + skiff_meshes)
             for v in o.data.vertices
         ]
         z_bounds = (min(zs), max(zs)) if zs else (0.0, 0.6)
@@ -896,27 +1196,55 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
 
         flag_slices = extract_bmesh_slices_from_objects(flag_meshes) if flag_meshes else {}
         crown_slices = extract_bmesh_slices_from_objects(crown_meshes) if crown_meshes else {}
+        beacon_slices = extract_bmesh_slices_from_objects(beacon_meshes) if beacon_meshes else {}
+        beam_slices = extract_bmesh_slices_from_objects(beam_meshes) if beam_meshes else {}
+        skiff_slices = extract_bmesh_slices_from_objects(skiff_meshes) if skiff_meshes else {}
+        sheep_slices = (
+            extract_bmesh_slices_from_objects(sheep_meshes, root_inv_matrix=sheep_inv_mat)
+            if sheep_meshes and sheep_inv_mat is not None
+            else {}
+        )
+        cart_slices = extract_bmesh_slices_from_objects(cart_meshes) if cart_meshes else {}
+        if cart_slices and cart_delta_bl is not None:
+            for _, bm_c in cart_slices.values():
+                for v in bm_c.verts:
+                    v.co += cart_delta_bl
 
         high_poly = raw_tris > int(target_tris * 1.6)
         main_counts = preclean_and_count_tris(main_slices, high_poly)
         flag_counts = preclean_and_count_tris(flag_slices, high_poly)
         crown_counts = preclean_and_count_tris(crown_slices, high_poly)
         rotor_counts = preclean_and_count_tris(rotor_slices, high_poly)
+        beacon_counts = preclean_and_count_tris(beacon_slices, high_poly)
+        beam_counts = preclean_and_count_tris(beam_slices, False)
+        skiff_counts = preclean_and_count_tris(skiff_slices, high_poly)
+        sheep_counts = preclean_and_count_tris(sheep_slices, high_poly)
+        cart_counts = preclean_and_count_tris(cart_slices, high_poly)
 
         # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
-        rotor_cap = 750 if name == "Tile_Fog" else 560
+        rotor_cap = 1050 if name == "Tile_Fog" else 560
         sub_budget = 0
         if flag_counts:
-            sub_budget += min(260, sum(flag_counts.values()))
+            sub_budget += min(240, sum(flag_counts.values()))
         if crown_counts:
             sub_budget += min(480, sum(crown_counts.values()))
         if rotor_counts:
             sub_budget += min(rotor_cap, sum(rotor_counts.values()))
+        if beacon_counts:
+            sub_budget += min(240, sum(beacon_counts.values()))
+        if beam_counts:
+            sub_budget += min(380, sum(beam_counts.values()))
+        if skiff_counts:
+            sub_budget += min(360, sum(skiff_counts.values()))
+        if sheep_counts:
+            sub_budget += min(380, sum(sheep_counts.values()))
+        if cart_counts:
+            sub_budget += min(340, sum(cart_counts.values()))
 
         main_budget = max(600, target_tris - sub_budget)
 
-        def bake_group(slices_dict, counts_dict, group_budget):
-            by_layer = {"static": [], "tint": [], "glow": [], "coolglow": [], "track": []}
+        def bake_group(slices_dict, counts_dict, group_budget, z_b=z_bounds):
+            by_layer = {"static": [], "tint": [], "glow": [], "coolglow": [], "track": [], "veil": [], "beam": []}
             weights = {k: (cnt ** 0.88) for k, cnt in counts_dict.items() if cnt > 0}
             w_sum = sum(weights.values()) or 1.0
             total_cur = sum(counts_dict.values())
@@ -926,17 +1254,22 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                     bm.free()
                     continue
                 role = layer_for_material(name, k)
-                min_floor = 36 if role in ("glow", "coolglow", "track") else 28
+                min_floor = 48 if role in ("veil", "beam") else (36 if role in ("glow", "coolglow", "track") else 28)
                 slot_target = cnt if total_cur <= group_budget else max(min_floor, int(round(group_budget * (weights[k] / w_sum))))
-                baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_bounds)
+                baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_b)
                 if baked_bm is not None:
                     by_layer[role].append(baked_bm)
             return by_layer
 
         main_baked = bake_group(main_slices, main_counts, main_budget)
-        flag_baked = bake_group(flag_slices, flag_counts, 260) if flag_counts else None
+        flag_baked = bake_group(flag_slices, flag_counts, 240) if flag_counts else None
         crown_baked = bake_group(crown_slices, crown_counts, 480) if crown_counts else None
         rotor_baked = bake_group(rotor_slices, rotor_counts, rotor_cap) if rotor_counts else None
+        beacon_baked = bake_group(beacon_slices, beacon_counts, 240) if beacon_counts else None
+        beam_baked = bake_group(beam_slices, beam_counts, 380) if beam_counts else None
+        skiff_baked = bake_group(skiff_slices, skiff_counts, 360) if skiff_counts else None
+        sheep_baked = bake_group(sheep_slices, sheep_counts, 380, z_b=(0.0, 0.14)) if sheep_counts else None
+        cart_baked = bake_group(cart_slices, cart_counts, 340) if cart_counts else None
 
         # Clear scene objects and construct clean export hierarchy for this asset
         for o in list(bpy.data.objects):
@@ -947,6 +1280,15 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         mat_track = make_export_material("Mat_Export_Track", roughness=0.22, metallic=0.30, emissive=(0.12, 0.12, 0.12), emissive_strength=0.35)
         mat_glow = make_export_material("Mat_Export_Glow", roughness=0.20, metallic=0.00, emissive=(1.0, 0.62, 0.18), emissive_strength=2.2)
         mat_coolglow = make_export_material("Mat_Export_CoolGlow", roughness=0.16, metallic=0.05, emissive=(0.16, 0.78, 1.0), emissive_strength=2.0)
+        mat_veil = make_export_material("Mat_Export_Veil", roughness=0.86, metallic=0.00, use_alpha=True)
+        mat_beam = make_export_material(
+            "Mat_Export_Beam",
+            roughness=0.15,
+            metallic=0.00,
+            emissive=(1.0, 0.72, 0.24),
+            emissive_strength=1.8,
+            use_alpha=True,
+        )
 
         root_empty = bpy.data.objects.new(name, None)
         bpy.context.scene.collection.objects.link(root_empty)
@@ -958,6 +1300,8 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             "glow": mat_glow,
             "coolglow": mat_coolglow,
             "track": mat_track,
+            "veil": mat_veil,
+            "beam": mat_beam,
         }
         for role, bms in main_baked.items():
             if bms:
@@ -965,7 +1309,11 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 out_tris += t
 
         if flag_baked:
-            flag_pivot = Vector((0.1518, 0.1139, 0.6420)) if name == "Prop_Harbor" else Vector((-0.1050, 0.0100, 0.6715))
+            flag_pivot = (
+                flag_pivot_override
+                if flag_pivot_override is not None
+                else (Vector((0.2189, 0.1061, 0.7960)) if name == "Prop_Harbor" else Vector((-0.1050, 0.0100, 0.6715)))
+            )
             for role, bms in flag_baked.items():
                 if bms:
                     _, t = build_layer_mesh_object(f"{name}__flag_{role}", bms, layer_mats[role], root_empty, pivot_bl=flag_pivot)
@@ -979,19 +1327,96 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                     out_tris += t
 
         if rotor_baked:
-            all_rotor_bms = []
-            for bms in rotor_baked.values():
-                all_rotor_bms.extend(bms)
-            if all_rotor_bms:
+            if rotor_baked["veil"]:
+                _, t = build_layer_mesh_object(
+                    f"{name}__veil_rotor",
+                    rotor_baked["veil"],
+                    mat_veil,
+                    root_empty,
+                    pivot_bl=rotor_hub,
+                    extras={"rotorAxis": rotor_axis_three, "rotorSpeed": rotor_speed},
+                )
+                out_tris += t
+            solid_rotor_bms = []
+            for role, bms in rotor_baked.items():
+                if role != "veil":
+                    solid_rotor_bms.extend(bms)
+            if solid_rotor_bms:
                 _, t = build_layer_mesh_object(
                     f"{name}__rotor",
-                    all_rotor_bms,
+                    solid_rotor_bms,
                     mat_static,
                     root_empty,
                     pivot_bl=rotor_hub,
                     extras={"rotorAxis": rotor_axis_three, "rotorSpeed": rotor_speed},
                 )
                 out_tris += t
+
+        if beacon_baked and beacon_pivot_bl is not None:
+            for role in ("static", "glow"):
+                if beacon_baked[role]:
+                    _, t = build_layer_mesh_object(
+                        f"{name}__beacon_{role}",
+                        beacon_baked[role],
+                        layer_mats[role],
+                        root_empty,
+                        pivot_bl=beacon_pivot_bl,
+                        extras={"rotorAxis": [0.0, 1.0, 0.0], "rotorSpeed": beacon_speed},
+                    )
+                    out_tris += t
+
+        if beam_baked and beacon_pivot_bl is not None and beam_baked["beam"]:
+            _, t = build_layer_mesh_object(
+                f"{name}__beam_rotor",
+                beam_baked["beam"],
+                mat_beam,
+                root_empty,
+                pivot_bl=beacon_pivot_bl,
+                extras={"rotorAxis": [0.0, 1.0, 0.0], "rotorSpeed": beacon_speed},
+            )
+            out_tris += t
+
+        if skiff_baked and skiff_pivot_bl is not None:
+            skiff_bms = []
+            for bms in skiff_baked.values():
+                skiff_bms.extend(bms)
+            if skiff_bms:
+                _, t = build_layer_mesh_object(
+                    f"{name}__skiff_static",
+                    skiff_bms,
+                    mat_static,
+                    root_empty,
+                    pivot_bl=skiff_pivot_bl,
+                )
+                out_tris += t
+
+        if sheep_baked:
+            sheep_bms = []
+            for bms in sheep_baked.values():
+                sheep_bms.extend(bms)
+            if sheep_bms:
+                _, t = build_layer_mesh_object(
+                    f"{name}__sheep",
+                    sheep_bms,
+                    mat_static,
+                    root_empty,
+                    extras={"sheepArcs": build_pasture_sheep_arcs_metadata()},
+                )
+                out_tris += t
+
+        if cart_baked and cart_mid_bl is not None and cart_tan_bl is not None:
+            slide_axis_three = [round(cart_tan_bl.x, 5), round(cart_tan_bl.z, 5), round(-cart_tan_bl.y, 5)]
+            for role in ("static", "coolglow"):
+                if cart_baked[role]:
+                    _, t = build_layer_mesh_object(
+                        f"{name}__cart_{role}",
+                        cart_baked[role],
+                        layer_mats[role],
+                        root_empty,
+                        pivot_bl=cart_mid_bl,
+                        extras={"slideAxis": slide_axis_three, "slideAmp": 0.092},
+                    )
+                    out_tris += t
 
         tmp_blend = os.path.join(os.path.dirname(out_glb_path), f"_stage_{name}.blend")
         bpy.ops.wm.save_as_mainfile(filepath=tmp_blend)

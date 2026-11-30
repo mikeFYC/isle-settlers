@@ -76,11 +76,11 @@ const TILE_SPECS = [
   { name: 'Tile_Fields', folder: '10-fields', targetTris: 4300 },
   { name: 'Tile_Forest', folder: '11-forest', targetTris: 4200 },
   { name: 'Tile_Pasture', folder: '12-pasture', targetTris: 4400 },
-  { name: 'Tile_Mountains', folder: '13-mountains', targetTris: 4200 },
+  { name: 'Tile_Mountains', folder: '13-mountains', targetTris: 4500 },
   { name: 'Tile_Desert', folder: '14-desert', targetTris: 3800 },
-  { name: 'Tile_Gold', folder: '15-gold', targetTris: 4300 },
-  { name: 'Tile_Fog', folder: '16-fog', targetTris: 3400 },
-  { name: 'Prop_Harbor', folder: '17-harbor', targetTris: 3100 },
+  { name: 'Tile_Gold', folder: '15-gold', targetTris: 4400 },
+  { name: 'Tile_Fog', folder: '16-fog', targetTris: 4300 },
+  { name: 'Prop_Harbor', folder: '17-harbor', targetTris: 4100 },
 ];
 
 function resolveAssetSource(upstream, kitGlb, spec) {

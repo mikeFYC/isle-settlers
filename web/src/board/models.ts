@@ -17,6 +17,7 @@ export interface AssetLayers {
   glow?: THREE.BufferGeometry;
   coolglow?: THREE.BufferGeometry;
   track?: THREE.BufferGeometry;
+  veil?: THREE.BufferGeometry;
 }
 
 export interface CityLayers extends AssetLayers {
@@ -31,16 +32,47 @@ export interface MetropolisLayers extends AssetLayers {
   crownPivot: [number, number, number];
 }
 
+export interface SheepArcSpec {
+  degA: number;
+  degB: number;
+  rA: number;
+  rB: number;
+  scale: number;
+  phase: number;
+  strides: number;
+  hop: number;
+  heights: number[];
+}
+
 export interface TileLayers extends AssetLayers {
   rotor?: THREE.BufferGeometry;
+  veilRotor?: THREE.BufferGeometry;
   rotorPivot?: [number, number, number];
   rotorAxis?: [number, number, number];
   rotorSpeed?: number;
+  beaconStatic?: THREE.BufferGeometry;
+  beaconGlow?: THREE.BufferGeometry;
+  beamRotor?: THREE.BufferGeometry;
+  beaconPivot?: [number, number, number];
+  beaconSpeed?: number;
+  sheep?: THREE.BufferGeometry;
+  sheepArcs?: SheepArcSpec[];
+  cartStatic?: THREE.BufferGeometry;
+  cartCoolGlow?: THREE.BufferGeometry;
+  cartPivot?: [number, number, number];
+  cartSlideAxis?: [number, number, number];
+  cartSlideAmp?: number;
 }
 
 export interface HarborLayers extends AssetLayers {
   flagStatic?: THREE.BufferGeometry;
   flagPivot: [number, number, number];
+  beaconStatic?: THREE.BufferGeometry;
+  beaconGlow?: THREE.BufferGeometry;
+  beaconPivot?: [number, number, number];
+  beaconSpeed?: number;
+  skiffStatic?: THREE.BufferGeometry;
+  skiffPivot?: [number, number, number];
 }
 
 export interface PieceModelSet {
@@ -91,19 +123,25 @@ function asVec3Tuple(raw: unknown, fallback: [number, number, number]): [number,
  * `InterleavedBufferAttribute`s) into a standard `Float32BufferAttribute` geometry
  * in asset-root space, optionally centered on `pivot` for animated sub-parts.
  */
-function unpackMeshGeometry(mesh: THREE.Mesh, pivot?: [number, number, number]): THREE.BufferGeometry {
+function unpackMeshGeometry(
+  mesh: THREE.Mesh,
+  pivot?: [number, number, number],
+  withAlpha = false,
+): THREE.BufferGeometry {
   const src = mesh.geometry;
   const posAttr = src.getAttribute('position');
   const normAttr = src.getAttribute('normal');
   const colAttr = src.getAttribute('color');
   const count = posAttr.count;
+  const colStride = withAlpha ? 4 : 3;
 
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
+  const colors = new Float32Array(count * colStride);
 
   for (let i = 0; i < count; i++) {
     const o = i * 3;
+    const oc = i * colStride;
     positions[o] = posAttr.getX(i);
     positions[o + 1] = posAttr.getY(i);
     positions[o + 2] = posAttr.getZ(i);
@@ -117,18 +155,22 @@ function unpackMeshGeometry(mesh: THREE.Mesh, pivot?: [number, number, number]):
     }
 
     if (colAttr) {
-      colors[o] = colAttr.getX(i);
-      colors[o + 1] = colAttr.getY(i);
-      colors[o + 2] = colAttr.getZ(i);
+      colors[oc] = colAttr.getX(i);
+      colors[oc + 1] = colAttr.getY(i);
+      colors[oc + 2] = colAttr.getZ(i);
+      if (withAlpha) {
+        colors[oc + 3] = colAttr.itemSize >= 4 ? colAttr.getW(i) : 1;
+      }
     } else {
-      colors[o] = colors[o + 1] = colors[o + 2] = 1;
+      colors[oc] = colors[oc + 1] = colors[oc + 2] = 1;
+      if (withAlpha) colors[oc + 3] = 1;
     }
   }
 
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(colors, colStride));
 
   if (src.index) {
     const idxCount = src.index.count;
@@ -184,6 +226,8 @@ function readStandardLayers(root: THREE.Object3D): AssetLayers {
     const suffix = child.name.split('__')[1];
     if (suffix === 'static' || suffix === 'tint' || suffix === 'glow' || suffix === 'coolglow' || suffix === 'track') {
       layers[suffix] = unpackMeshGeometry(mesh);
+    } else if (suffix === 'veil') {
+      layers.veil = unpackMeshGeometry(mesh, undefined, true);
     }
   }
   return layers;
@@ -286,31 +330,95 @@ export function loadTileModels(): Promise<TileModelSet | null> {
 
       for (const root of scene.children) {
         if (root.name === 'Prop_Harbor') {
-          let flagPivot: [number, number, number] = [0.1518, 0.642, -0.1139];
+          let flagPivot: [number, number, number] = [0.2189, 0.796, -0.1061];
           let flagStatic: THREE.BufferGeometry | undefined;
+          let beaconPivot: [number, number, number] | undefined;
+          let beaconSpeed = 1.15;
+          let beaconStatic: THREE.BufferGeometry | undefined;
+          let beaconGlow: THREE.BufferGeometry | undefined;
+          let skiffPivot: [number, number, number] | undefined;
+          let skiffStatic: THREE.BufferGeometry | undefined;
+
           for (const ch of root.children) {
-            if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__flag_static')) {
-              const mesh = ch as THREE.Mesh;
+            if (!(ch as THREE.Mesh).isMesh) continue;
+            const mesh = ch as THREE.Mesh;
+            if (ch.name.endsWith('__flag_static')) {
               flagPivot = asVec3Tuple(mesh.userData?.pivot, flagPivot);
               flagStatic = unpackMeshGeometry(mesh, flagPivot);
+            } else if (ch.name.endsWith('__beacon_static') || ch.name.endsWith('__beacon_glow')) {
+              beaconPivot = asVec3Tuple(mesh.userData?.pivot, beaconPivot ?? [0.228, 0.588, -0.102]);
+              if (typeof mesh.userData?.rotorSpeed === 'number') beaconSpeed = mesh.userData.rotorSpeed;
+              if (ch.name.endsWith('__beacon_static')) beaconStatic = unpackMeshGeometry(mesh, beaconPivot);
+              else beaconGlow = unpackMeshGeometry(mesh, beaconPivot);
+            } else if (ch.name.endsWith('__skiff_static')) {
+              skiffPivot = asVec3Tuple(mesh.userData?.pivot, [-0.105, -0.044, -0.362]);
+              skiffStatic = unpackMeshGeometry(mesh, skiffPivot);
             }
           }
-          harbor = { ...readStandardLayers(root), flagStatic, flagPivot };
+          harbor = {
+            ...readStandardLayers(root),
+            flagStatic,
+            flagPivot,
+            beaconStatic,
+            beaconGlow,
+            beaconPivot,
+            beaconSpeed,
+            skiffStatic,
+            skiffPivot,
+          };
           continue;
         }
         const code = TILE_NODE_TO_CODE[root.name];
         if (code === undefined) continue;
         const entry: TileLayers = readStandardLayers(root);
         for (const ch of root.children) {
-          if ((ch as THREE.Mesh).isMesh && ch.name.endsWith('__rotor')) {
-            const mesh = ch as THREE.Mesh;
+          if (!(ch as THREE.Mesh).isMesh) continue;
+          const mesh = ch as THREE.Mesh;
+          if (ch.name.endsWith('__rotor') || ch.name.endsWith('__veil_rotor')) {
             const pivot = asVec3Tuple(mesh.userData?.pivot, [0.247, 0.742, -0.213]);
             const axis = asVec3Tuple(mesh.userData?.rotorAxis, [-0.584, 0.113, 0.804]);
             const speed = typeof mesh.userData?.rotorSpeed === 'number' ? mesh.userData.rotorSpeed : 1.15;
             entry.rotorPivot = pivot;
             entry.rotorAxis = axis;
             entry.rotorSpeed = speed;
-            entry.rotor = unpackMeshGeometry(mesh, pivot);
+            if (ch.name.endsWith('__veil_rotor')) {
+              entry.veilRotor = unpackMeshGeometry(mesh, pivot, true);
+            } else {
+              entry.rotor = unpackMeshGeometry(mesh, pivot);
+            }
+          } else if (
+            ch.name.endsWith('__beacon_static') ||
+            ch.name.endsWith('__beacon_glow') ||
+            ch.name.endsWith('__beam_rotor')
+          ) {
+            const pivot = asVec3Tuple(mesh.userData?.pivot, entry.beaconPivot ?? [-0.07, 0.404, 0.375]);
+            const speed = typeof mesh.userData?.rotorSpeed === 'number' ? mesh.userData.rotorSpeed : 0.92;
+            entry.beaconPivot = pivot;
+            entry.beaconSpeed = speed;
+            if (ch.name.endsWith('__beacon_static')) {
+              entry.beaconStatic = unpackMeshGeometry(mesh, pivot);
+            } else if (ch.name.endsWith('__beacon_glow')) {
+              entry.beaconGlow = unpackMeshGeometry(mesh, pivot);
+            } else {
+              entry.beamRotor = unpackMeshGeometry(mesh, pivot, true);
+            }
+          } else if (ch.name.endsWith('__sheep')) {
+            entry.sheep = unpackMeshGeometry(mesh);
+            if (Array.isArray(mesh.userData?.sheepArcs)) {
+              entry.sheepArcs = mesh.userData.sheepArcs as SheepArcSpec[];
+            }
+          } else if (ch.name.endsWith('__cart_static') || ch.name.endsWith('__cart_coolglow')) {
+            const pivot = asVec3Tuple(mesh.userData?.pivot, entry.cartPivot ?? [0.045, 0.256, 0.479]);
+            const slideAxis = asVec3Tuple(mesh.userData?.slideAxis, [0.92718, 0, 0.37461]);
+            const slideAmp = typeof mesh.userData?.slideAmp === 'number' ? mesh.userData.slideAmp : 0.092;
+            entry.cartPivot = pivot;
+            entry.cartSlideAxis = slideAxis;
+            entry.cartSlideAmp = slideAmp;
+            if (ch.name.endsWith('__cart_static')) {
+              entry.cartStatic = unpackMeshGeometry(mesh, pivot);
+            } else {
+              entry.cartCoolGlow = unpackMeshGeometry(mesh, pivot);
+            }
           }
         }
         tiles[code] = entry;

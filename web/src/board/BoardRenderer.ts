@@ -14,7 +14,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY_FLAG, EMPTY, type Topology } from '../engine';
 import { isColorblindMode, onColorblindChange, SEAT_SYMBOLS, setColorblindMode, TERRAIN_SHORT_BADGE } from './a11y';
-import { loadPieceModels, loadTileModels, type AssetLayers, type PieceModelSet, type TileModelSet } from './models';
+import {
+  loadPieceModels,
+  loadTileModels,
+  type AssetLayers,
+  type PieceModelSet,
+  type SheepArcSpec,
+  type TileModelSet,
+} from './models';
 import {
   BEACH,
   METROPOLIS_COLORS,
@@ -42,6 +49,9 @@ const THEME_GLOW: Record<
     smokeColor: number;
     smokeEmissive: number;
     smokeOpacity: number;
+    veilColor: number;
+    beamColor: number;
+    beamOpacity: number;
   }
 > = {
   day: {
@@ -52,6 +62,9 @@ const THEME_GLOW: Record<
     smokeColor: 0xf5f1e8,
     smokeEmissive: 0x2b2824,
     smokeOpacity: 0.58,
+    veilColor: 0xffffff,
+    beamColor: 0xfff0c2,
+    beamOpacity: 0.42,
   },
   sunset: {
     emissive: 0xff7b1c,
@@ -61,6 +74,9 @@ const THEME_GLOW: Record<
     smokeColor: 0xffdfcc,
     smokeEmissive: 0x6b3b28,
     smokeOpacity: 0.68,
+    veilColor: 0xffe4cf,
+    beamColor: 0xffc870,
+    beamOpacity: 0.78,
   },
   night: {
     emissive: 0xff8e24,
@@ -70,6 +86,9 @@ const THEME_GLOW: Record<
     smokeColor: 0xcbd9eb,
     smokeEmissive: 0x1f3044,
     smokeOpacity: 0.54,
+    veilColor: 0x9ab4d4,
+    beamColor: 0xffd27d,
+    beamOpacity: 0.96,
   },
 };
 
@@ -98,6 +117,7 @@ interface LayeredBatch {
   glow?: THREE.InstancedMesh;
   coolglow?: THREE.InstancedMesh;
   track?: THREE.InstancedMesh;
+  veil?: THREE.InstancedMesh;
 }
 
 interface RotorSpot {
@@ -122,6 +142,34 @@ interface HarborBannerSpot {
   z: number;
   yaw: number;
   phase: number;
+}
+
+interface HarborSkiffSpot {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  phase: number;
+}
+
+interface PastureSheepSpot {
+  cx: number;
+  cz: number;
+  tileYaw: number;
+  tile: number;
+  tilePhase: number;
+  arc: SheepArcSpec;
+}
+
+interface MountainCartSpot {
+  x: number;
+  y: number;
+  z: number;
+  tile: number;
+  phase: number;
+  amp: number;
+  baseQuat: THREE.Quaternion;
+  slideAxis: THREE.Vector3;
 }
 
 interface SmokeSourceSpot {
@@ -867,6 +915,8 @@ export class BoardRenderer {
   private readonly glbTrackMaterial: THREE.MeshStandardMaterial;
   private readonly glbGlowMaterial: THREE.MeshStandardMaterial;
   private readonly glbCoolGlowMaterial: THREE.MeshStandardMaterial;
+  private readonly glbVeilMaterial: THREE.MeshStandardMaterial;
+  private readonly glbBeamMaterial: THREE.MeshBasicMaterial;
   private readonly smokeMaterial: THREE.MeshStandardMaterial;
   private readonly smokePuffs: THREE.InstancedMesh;
   private pieceModels: PieceModelSet | null = null;
@@ -881,8 +931,14 @@ export class BoardRenderer {
   private glbShips: LayeredBatch | null = null;
   private tileRotorGroups: RotorGroup[] = [];
   private tileSmokeSpots: SmokeSourceSpot[] = [];
+  private pastureSheep: THREE.InstancedMesh | null = null;
+  private pastureSheepSpots: PastureSheepSpot[] = [];
+  private mountainCarts: LayeredBatch | null = null;
+  private mountainCartSpots: MountainCartSpot[] = [];
   private harborBanners: THREE.InstancedMesh | null = null;
   private harborBannerSpots: HarborBannerSpot[] = [];
+  private harborSkiffs: THREE.InstancedMesh | null = null;
+  private harborSkiffSpots: HarborSkiffSpot[] = [];
   private ecoWakeUntil = 0;
   private readonly productionBoosts = new Map<number, number>();
   private readonly roads: THREE.InstancedMesh;
@@ -1058,6 +1114,24 @@ export class BoardRenderer {
       emissive: 0x24c4ff,
       emissiveIntensity: 0.55,
     });
+    this.glbVeilMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+    });
+    this.glbBeamMaterial = new THREE.MeshBasicMaterial({
+      color: 0xfff0c2,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
     this.smokeMaterial = new THREE.MeshStandardMaterial({
       color: 0xf5f1e8,
       emissive: 0x2b2824,
@@ -1158,6 +1232,8 @@ export class BoardRenderer {
       this.glbTrackMaterial,
       this.glbGlowMaterial,
       this.glbCoolGlowMaterial,
+      this.glbVeilMaterial,
+      this.glbBeamMaterial,
       this.smokeMaterial,
       this.smokePuffs,
       pieceMaterial,
@@ -1303,6 +1379,9 @@ export class BoardRenderer {
     this.glbGlowMaterial.emissiveIntensity = glowCfg.intensity;
     this.glbCoolGlowMaterial.emissive.setHex(glowCfg.coolEmissive);
     this.glbCoolGlowMaterial.emissiveIntensity = glowCfg.coolIntensity;
+    this.glbVeilMaterial.color.setHex(glowCfg.veilColor);
+    this.glbBeamMaterial.color.setHex(glowCfg.beamColor);
+    this.glbBeamMaterial.opacity = glowCfg.beamOpacity;
     this.smokeMaterial.color.setHex(glowCfg.smokeColor);
     this.smokeMaterial.emissive.setHex(glowCfg.smokeEmissive);
     this.smokeMaterial.opacity = glowCfg.smokeOpacity;
@@ -1338,6 +1417,13 @@ export class BoardRenderer {
       target.add(batch.coolglow);
       disposables.push(batch.coolglow);
     }
+    if (layers.veil) {
+      batch.veil = this.instanced(layers.veil, this.glbVeilMaterial, capacity);
+      batch.veil.castShadow = batch.veil.receiveShadow = false;
+      batch.veil.renderOrder = 3;
+      target.add(batch.veil);
+      disposables.push(batch.veil);
+    }
     return batch;
   }
 
@@ -1361,6 +1447,7 @@ export class BoardRenderer {
     }
     batch.glow?.setMatrixAt(index, matrix);
     batch.coolglow?.setMatrixAt(index, matrix);
+    batch.veil?.setMatrixAt(index, matrix);
   }
 
   private commitBatch(batch: LayeredBatch | null, count: number) {
@@ -1370,6 +1457,7 @@ export class BoardRenderer {
     if (batch.track) this.commit(batch.track, count);
     if (batch.glow) this.commit(batch.glow, count);
     if (batch.coolglow) this.commit(batch.coolglow, count);
+    if (batch.veil) this.commit(batch.veil, count);
   }
 
   private applyPieceModels(models: PieceModelSet): void {
@@ -1601,8 +1689,14 @@ export class BoardRenderer {
     this.board.clear();
     this.tileRotorGroups = [];
     this.tileSmokeSpots = [];
+    this.pastureSheep = null;
+    this.pastureSheepSpots = [];
+    this.mountainCarts = null;
+    this.mountainCartSpots = [];
     this.harborBanners = null;
     this.harborBannerSpots = [];
+    this.harborSkiffs = null;
+    this.harborSkiffSpots = [];
 
     const spiceSet = spiceIslands?.length ? new Set(spiceIslands) : undefined;
     const land = [...terrain.keys()].filter((i) => terrain[i] !== SEA_TERRAIN && terrain[i] !== FOG_TERRAIN);
@@ -1650,6 +1744,29 @@ export class BoardRenderer {
           this.tileRotorGroups.push({ mesh: rotors, spots: rotorSpots });
         }
 
+        const sheepMesh =
+          code === 2 && tileEntry.sheep && tileEntry.sheepArcs?.length
+            ? this.instanced(tileEntry.sheep, this.glbStaticMaterial, matching.length * tileEntry.sheepArcs.length)
+            : null;
+        if (sheepMesh) {
+          this.board.add(sheepMesh);
+          this.disposables.push(sheepMesh);
+          this.pastureSheep = sheepMesh;
+        }
+
+        const cartBatch =
+          code === 4 && (tileEntry.cartStatic || tileEntry.cartCoolGlow)
+            ? this.createLayeredBatch(
+                { static: tileEntry.cartStatic, coolglow: tileEntry.cartCoolGlow },
+                matching.length,
+                this.board,
+                this.disposables,
+              )
+            : null;
+        if (cartBatch) {
+          this.mountainCarts = cartBatch;
+        }
+
         matching.forEach((t, i) => {
           const [cx, cz] = this.tileXZ[t];
           const rand = prng(t * 7919 + code * 3571 + 17);
@@ -1677,6 +1794,30 @@ export class BoardRenderer {
             rotors.setMatrixAt(i, m.compose(p.set(spot.x, spot.y, spot.z), spot.baseQuat, s));
           }
 
+          if (sheepMesh && tileEntry.sheepArcs) {
+            const tilePhase = rand();
+            for (const arc of tileEntry.sheepArcs) {
+              this.pastureSheepSpots.push({ cx, cz, tileYaw: yaw, tile: t, tilePhase, arc });
+            }
+          }
+
+          if (cartBatch && tileEntry.cartPivot && tileEntry.cartSlideAxis) {
+            const piv = new THREE.Vector3(...tileEntry.cartPivot).applyQuaternion(q);
+            const slideAxis = new THREE.Vector3(...tileEntry.cartSlideAxis).applyQuaternion(q).normalize();
+            const cSpot: MountainCartSpot = {
+              x: cx + piv.x,
+              y: piv.y,
+              z: cz + piv.z,
+              tile: t,
+              phase: rand() * Math.PI * 2,
+              amp: tileEntry.cartSlideAmp ?? 0.092,
+              baseQuat: q.clone(),
+              slideAxis,
+            };
+            this.mountainCartSpots.push(cSpot);
+            this.setBatchAt(cartBatch, i, m.compose(p.set(cSpot.x, cSpot.y, cSpot.z), cSpot.baseQuat, s), color);
+          }
+
           // Brick kiln chimney on Hills (code=0) & lumberjack campfire on Forest (code=1)
           if (code === 0) {
             vTmp.set(0.528, 0.708, -0.292).applyQuaternion(q);
@@ -1689,6 +1830,7 @@ export class BoardRenderer {
 
         this.commitBatch(batch, matching.length);
         if (rotors) this.commit(rotors, rotorSpots.length);
+        if (cartBatch) this.commitBatch(cartBatch, this.mountainCartSpots.length);
       }
     }
 
@@ -1705,14 +1847,51 @@ export class BoardRenderer {
       const fogModel = this.tileModels?.tiles[FOG_TERRAIN];
       if (fogModel?.static) {
         const fogBatch = this.createLayeredBatch(fogModel, fog.length, this.board, this.disposables);
-        const fogRotors =
+        const fogSolidRotors =
           fogModel.rotor && this.instanced(fogModel.rotor, this.glbStaticMaterial, fog.length);
-        const fogRotorSpots: RotorSpot[] = [];
-        if (fogRotors) {
-          this.board.add(fogRotors);
-          this.disposables.push(fogRotors);
-          this.tileRotorGroups.push({ mesh: fogRotors, spots: fogRotorSpots });
+        const fogVeilRotors =
+          fogModel.veilRotor && this.instanced(fogModel.veilRotor, this.glbVeilMaterial, fog.length);
+        const fogBeaconStatic =
+          fogModel.beaconStatic && this.instanced(fogModel.beaconStatic, this.glbStaticMaterial, fog.length);
+        const fogBeaconGlow =
+          fogModel.beaconGlow && this.instanced(fogModel.beaconGlow, this.glbGlowMaterial, fog.length);
+        const fogBeamRotors =
+          fogModel.beamRotor && this.instanced(fogModel.beamRotor, this.glbBeamMaterial, fog.length);
+
+        const cloudSpots: RotorSpot[] = [];
+        const beaconSpots: RotorSpot[] = [];
+
+        if (fogSolidRotors) {
+          this.board.add(fogSolidRotors);
+          this.disposables.push(fogSolidRotors);
+          this.tileRotorGroups.push({ mesh: fogSolidRotors, spots: cloudSpots });
         }
+        if (fogVeilRotors) {
+          fogVeilRotors.castShadow = fogVeilRotors.receiveShadow = false;
+          fogVeilRotors.renderOrder = 3;
+          this.board.add(fogVeilRotors);
+          this.disposables.push(fogVeilRotors);
+          this.tileRotorGroups.push({ mesh: fogVeilRotors, spots: cloudSpots });
+        }
+        if (fogBeaconStatic) {
+          this.board.add(fogBeaconStatic);
+          this.disposables.push(fogBeaconStatic);
+          this.tileRotorGroups.push({ mesh: fogBeaconStatic, spots: beaconSpots });
+        }
+        if (fogBeaconGlow) {
+          fogBeaconGlow.castShadow = false;
+          this.board.add(fogBeaconGlow);
+          this.disposables.push(fogBeaconGlow);
+          this.tileRotorGroups.push({ mesh: fogBeaconGlow, spots: beaconSpots });
+        }
+        if (fogBeamRotors) {
+          fogBeamRotors.castShadow = fogBeamRotors.receiveShadow = false;
+          fogBeamRotors.renderOrder = 5;
+          this.board.add(fogBeamRotors);
+          this.disposables.push(fogBeamRotors);
+          this.tileRotorGroups.push({ mesh: fogBeamRotors, spots: beaconSpots });
+        }
+
         const fogBaseY = -0.06;
         fog.forEach((t, i) => {
           const [cx, cz] = this.tileXZ[t];
@@ -1722,25 +1901,51 @@ export class BoardRenderer {
           q.setFromAxisAngle(up, yaw);
           m.compose(p.set(cx, fogBaseY, cz), q, s);
           this.setBatchAt(fogBatch, i, m, color);
-          if (fogRotors && fogModel.rotorPivot && fogModel.rotorAxis) {
+
+          if ((fogSolidRotors || fogVeilRotors) && fogModel.rotorPivot && fogModel.rotorAxis) {
             const piv = new THREE.Vector3(...fogModel.rotorPivot).applyQuaternion(q);
             const axis = new THREE.Vector3(...fogModel.rotorAxis).applyQuaternion(q).normalize();
             const spot: RotorSpot = {
               x: cx + piv.x,
               y: fogBaseY + piv.y,
               z: cz + piv.z,
-              tile: t,
+              tile: -1,
               phase: rand() * Math.PI * 2,
-              speed: fogModel.rotorSpeed ?? 0.18,
+              speed: fogModel.rotorSpeed ?? 0.14,
               baseQuat: q.clone(),
               axis,
             };
-            fogRotorSpots.push(spot);
-            fogRotors.setMatrixAt(i, m.compose(p.set(spot.x, spot.y, spot.z), spot.baseQuat, s));
+            cloudSpots.push(spot);
+            const cm = m.compose(p.set(spot.x, spot.y, spot.z), spot.baseQuat, s);
+            fogSolidRotors?.setMatrixAt(i, cm);
+            fogVeilRotors?.setMatrixAt(i, cm);
+          }
+
+          if ((fogBeaconStatic || fogBeaconGlow || fogBeamRotors) && fogModel.beaconPivot) {
+            const piv = new THREE.Vector3(...fogModel.beaconPivot).applyQuaternion(q);
+            const bSpot: RotorSpot = {
+              x: cx + piv.x,
+              y: fogBaseY + piv.y,
+              z: cz + piv.z,
+              tile: -1,
+              phase: rand() * Math.PI * 2,
+              speed: fogModel.beaconSpeed ?? 0.92,
+              baseQuat: q.clone(),
+              axis: new THREE.Vector3(0, 1, 0),
+            };
+            beaconSpots.push(bSpot);
+            const bm = m.compose(p.set(bSpot.x, bSpot.y, bSpot.z), bSpot.baseQuat, s);
+            fogBeaconStatic?.setMatrixAt(i, bm);
+            fogBeaconGlow?.setMatrixAt(i, bm);
+            fogBeamRotors?.setMatrixAt(i, bm);
           }
         });
         this.commitBatch(fogBatch, fog.length);
-        if (fogRotors) this.commit(fogRotors, fogRotorSpots.length);
+        if (fogSolidRotors) this.commit(fogSolidRotors, cloudSpots.length);
+        if (fogVeilRotors) this.commit(fogVeilRotors, cloudSpots.length);
+        if (fogBeaconStatic) this.commit(fogBeaconStatic, beaconSpots.length);
+        if (fogBeaconGlow) this.commit(fogBeaconGlow, beaconSpots.length);
+        if (fogBeamRotors) this.commit(fogBeamRotors, beaconSpots.length);
       } else {
         const fogMaterial = std(TERRAIN_COLORS[FOG_TERRAIN], { transparent: true, opacity: 0.55, roughness: 0.9 });
         const pads = this.instanced(fogPadGeometry, fogMaterial, fog.length);
@@ -2185,7 +2390,7 @@ export class BoardRenderer {
       this.commit(group.mesh, group.spots.length);
     }
 
-    // Wave coastal harbor swallowtail pennants in the sea breeze
+    // Wave coastal harbor swallowtail pennants & moored skiffs in the sea breeze / swell
     if (this.harborBanners && this.harborBannerSpots.length) {
       s.set(1, 1, 1);
       this.harborBannerSpots.forEach((hb, idx) => {
@@ -2196,6 +2401,83 @@ export class BoardRenderer {
         this.harborBanners!.setMatrixAt(idx, m.compose(p.set(hb.x, hb.y, hb.z), qSub, s));
       });
       this.commit(this.harborBanners, this.harborBannerSpots.length);
+    }
+    if (this.harborSkiffs && this.harborSkiffSpots.length) {
+      s.set(1, 1, 1);
+      this.harborSkiffSpots.forEach((sk, idx) => {
+        const bob = ecoActive ? Math.sin(now * 0.0024 + sk.phase) * 0.011 : 0;
+        const roll = ecoActive ? Math.sin(now * 0.0021 + sk.phase * 1.3) * 0.055 : 0;
+        const pitch = ecoActive ? Math.cos(now * 0.0018 + sk.phase * 0.8) * 0.032 : 0;
+        euler.set(roll, sk.yaw, pitch);
+        qSub.setFromEuler(euler);
+        this.harborSkiffs!.setMatrixAt(idx, m.compose(p.set(sk.x, sk.y + bob, sk.z), qSub, s));
+      });
+      this.commit(this.harborSkiffs, this.harborSkiffSpots.length);
+    }
+
+    // Pasture 5 frolicking sheep running & hopping back-and-forth along curved meadow arcs
+    if (this.pastureSheep && this.pastureSheepSpots.length) {
+      this.pastureSheepSpots.forEach((sp, idx) => {
+        const { arc } = sp;
+        const boostStart = this.productionBoosts.get(sp.tile);
+        const boost =
+          boostStart !== undefined && now - boostStart < PRODUCTION_BOOST_MS
+            ? Math.sin(((now - boostStart) / PRODUCTION_BOOST_MS) * Math.PI)
+            : 0;
+        const raw = this._ecoMotion
+          ? ((now * 0.000185 + sp.tilePhase + arc.phase + boost * 0.12) % 1 + 1) % 1
+          : (sp.tilePhase + arc.phase) % 1;
+        const w = raw * Math.PI * 2;
+        const u = 0.5 - 0.5 * Math.cos(w);
+        const angBl = ((arc.degA + (arc.degB - arc.degA) * u) * Math.PI) / 180;
+        const rr = arc.rA + (arc.rB - arc.rA) * u;
+        const lx = rr * Math.cos(angBl);
+        const lz = -rr * Math.sin(angBl);
+
+        const hs = arc.heights;
+        const hf = Math.min(hs.length - 1, Math.max(0, u * (hs.length - 1)));
+        const h0 = Math.floor(hf);
+        const h1 = Math.min(hs.length - 1, h0 + 1);
+        const baseY = hs[h0] + (hs[h1] - hs[h0]) * (hf - h0);
+
+        const speedEnv = ecoActive ? Math.abs(Math.sin(w)) : 0;
+        const strideU = ((u * arc.strides) % 1 + 1) % 1;
+        const hopY = ecoActive ? Math.sin(Math.PI * strideU) * arc.hop * speedEnv * (1 + boost * 0.45) : 0;
+        const pitch = ecoActive ? Math.cos(Math.PI * strideU) * 0.13 * speedEnv : 0;
+        const turnOffset = (0.5 - 0.5 * Math.tanh(6.5 * Math.sin(w))) * Math.PI;
+
+        const cosY = Math.cos(sp.tileYaw);
+        const sinY = Math.sin(sp.tileYaw);
+        const wx = sp.cx + lx * cosY + lz * sinY;
+        const wz = sp.cz - lx * sinY + lz * cosY;
+
+        euler.set(pitch, sp.tileYaw + angBl + turnOffset, 0);
+        qSub.setFromEuler(euler);
+        s.set(arc.scale, arc.scale, arc.scale);
+        this.pastureSheep!.setMatrixAt(idx, m.compose(p.set(wx, baseY + hopY, wz), qSub, s));
+      });
+      this.commit(this.pastureSheep, this.pastureSheepSpots.length);
+    }
+
+    // Mountains sapphire-laden minecart gliding smoothly back-and-forth along iron rails
+    if (this.mountainCarts && this.mountainCartSpots.length) {
+      s.set(1, 1, 1);
+      this.mountainCartSpots.forEach((cs, idx) => {
+        const boostStart = this.productionBoosts.get(cs.tile);
+        const boost =
+          boostStart !== undefined && now - boostStart < PRODUCTION_BOOST_MS
+            ? Math.sin(((now - boostStart) / PRODUCTION_BOOST_MS) * Math.PI)
+            : 0;
+        const w = this._ecoMotion ? now * 0.00135 + cs.phase + boost * 1.4 : cs.phase;
+        const ds = cs.amp * (-0.93 * Math.cos(w) + 0.07 * Math.cos(3 * w));
+        p.set(
+          cs.x + cs.slideAxis.x * ds,
+          cs.y + cs.slideAxis.y * ds,
+          cs.z + cs.slideAxis.z * ds,
+        );
+        this.setBatchAt(this.mountainCarts, idx, m.compose(p, cs.baseQuat, s), color);
+      });
+      this.commitBatch(this.mountainCarts, this.mountainCartSpots.length);
     }
 
     const placeProcedural = (mesh: THREE.InstancedMesh, i: number, piece: Piece, y: number) => {
@@ -2834,6 +3116,33 @@ export class BoardRenderer {
         this.disposables.push(banners);
         this.harborBanners = banners;
       }
+      const beaconStatic =
+        harborModel.beaconStatic &&
+        this.instanced(harborModel.beaconStatic, this.glbStaticMaterial, harbors.length);
+      const beaconGlow =
+        harborModel.beaconGlow &&
+        this.instanced(harborModel.beaconGlow, this.glbGlowMaterial, harbors.length);
+      const harborBeaconSpots: RotorSpot[] = [];
+      if (beaconStatic) {
+        this.board.add(beaconStatic);
+        this.disposables.push(beaconStatic);
+        this.tileRotorGroups.push({ mesh: beaconStatic, spots: harborBeaconSpots });
+      }
+      if (beaconGlow) {
+        beaconGlow.castShadow = false;
+        this.board.add(beaconGlow);
+        this.disposables.push(beaconGlow);
+        this.tileRotorGroups.push({ mesh: beaconGlow, spots: harborBeaconSpots });
+      }
+      const skiffs =
+        harborModel.skiffStatic &&
+        this.instanced(harborModel.skiffStatic, this.glbStaticMaterial, harbors.length);
+      if (skiffs) {
+        this.board.add(skiffs);
+        this.disposables.push(skiffs);
+        this.harborSkiffs = skiffs;
+      }
+
       const piv = new THREE.Vector3();
       let nProps = 0;
       s.set(1, 1, 1);
@@ -2863,19 +3172,60 @@ export class BoardRenderer {
           this.harborBannerSpots.push({ x: bx, y: by, z: bz, yaw, phase: slot * 1.47 + 0.4 });
           banners.setMatrixAt(nProps, m.compose(p.set(bx, by, bz), q, s));
         }
+
+        if ((beaconStatic || beaconGlow) && harborModel.beaconPivot) {
+          piv.set(...harborModel.beaconPivot).applyQuaternion(q);
+          const bSpot: RotorSpot = {
+            x: dock[0] + piv.x,
+            y: dockY + piv.y,
+            z: dock[1] + piv.z,
+            tile: -1,
+            phase: slot * 1.93 + 0.8,
+            speed: harborModel.beaconSpeed ?? 1.15,
+            baseQuat: q.clone(),
+            axis: new THREE.Vector3(0, 1, 0),
+          };
+          harborBeaconSpots.push(bSpot);
+          const bm = m.compose(p.set(bSpot.x, bSpot.y, bSpot.z), bSpot.baseQuat, s);
+          beaconStatic?.setMatrixAt(nProps, bm);
+          beaconGlow?.setMatrixAt(nProps, bm);
+        }
+
+        if (skiffs && harborModel.skiffPivot) {
+          piv.set(...harborModel.skiffPivot).applyQuaternion(q);
+          const sx = dock[0] + piv.x;
+          const sy = dockY + piv.y;
+          const sz = dock[1] + piv.z;
+          this.harborSkiffSpots.push({ x: sx, y: sy, z: sz, yaw, phase: slot * 2.11 + 0.3 });
+          skiffs.setMatrixAt(nProps, m.compose(p.set(sx, sy, sz), q, s));
+        }
+
+        // Customs warehouse brick chimney hearth smoke
+        piv.set(-0.168, 0.566, 0.142).applyQuaternion(q);
+        this.tileSmokeSpots.push({
+          x: dock[0] + piv.x,
+          y: dockY + piv.y,
+          z: dock[1] + piv.z,
+          seed: slot * 4.3 + 31,
+        });
+
         nProps++;
 
         let tex = this.harborTextures.get(code);
         if (!tex) this.harborTextures.set(code, (tex = harborTexture(code)));
         const mat = new THREE.SpriteMaterial({ map: tex, depthTest: true });
         const label = new THREE.Sprite(mat);
-        label.scale.set(0.68, 0.68, 1);
-        label.position.set(dock[0] + ox * 0.08, 0.88, dock[1] + oz * 0.08);
+        label.scale.set(0.66, 0.66, 1);
+        // Raised to y=1.18 (+0.14 seaward) so bottom rim (0.85m) clears the 0.82m copper lighthouse dome & 0.80m banner!
+        label.position.set(dock[0] + ox * 0.14, 1.18, dock[1] + oz * 0.14);
         this.board.add(label);
         this.disposables.push(mat);
       });
       this.commitBatch(batch, nProps);
       if (banners) this.commit(banners, this.harborBannerSpots.length);
+      if (beaconStatic) this.commit(beaconStatic, harborBeaconSpots.length);
+      if (beaconGlow) this.commit(beaconGlow, harborBeaconSpots.length);
+      if (skiffs) this.commit(skiffs, this.harborSkiffSpots.length);
       return;
     }
 
