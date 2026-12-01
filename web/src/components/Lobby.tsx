@@ -31,6 +31,7 @@ const SCENARIO_SHORT: Record<Scenario, string> = {
   Classic: '经典',
   Archipelago: '群岛',
   FogIslands: '迷雾',
+  FourIslands: '四岛',
   Citadels: '城邦',
   Fishermen: '渔场',
   Caravans: '商队',
@@ -42,6 +43,7 @@ const MAX_SEATS: Record<Scenario, number> = {
   Classic: 6,
   Archipelago: 6,
   FogIslands: 6,
+  FourIslands: 6,
   Citadels: 6,
   Fishermen: 6,
   Caravans: 6,
@@ -253,6 +255,13 @@ export function Lobby(props: {
                 title="未知海域探索翻牌，发现新陆地得资源与登岛分，2–6 人"
               >
                 {scenarioTitle('FogIslands')}
+              </button>
+              <button
+                classList={{ on: scenario() === 'FourIslands' }}
+                onClick={() => setScenario('FourIslands')}
+                title="四岛十字海疆自由开局落子，跨海峡登陆非起始岛立得 +2 分，2–6 人"
+              >
+                {scenarioTitle('FourIslands')}
               </button>
               <button
                 classList={{ on: scenario() === 'Citadels' }}

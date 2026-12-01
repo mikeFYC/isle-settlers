@@ -219,7 +219,11 @@ export function computeSetupAdvice(
     }
   }
 
-  const isSeafaringScenario = scenario === 'Archipelago' || scenario === 'FogIslands';
+  const isSeafaringScenario =
+    scenario === 'Archipelago' ||
+    scenario === 'FogIslands' ||
+    scenario === 'FourIslands' ||
+    scenario === 'Explorers';
   const isCitadelsCityPlacement = scenario === 'Citadels' && isSecondPlacement;
 
   // Helper: check sea-edge access and proximity (1-2 steps) to outer islands / fog.

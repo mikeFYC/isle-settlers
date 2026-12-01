@@ -19,11 +19,11 @@ export type TradeGood = { "type": "Resource", "value": Resource } | { "type": "C
 
 export type DevCard = "Knight" | "VictoryPoint" | "RoadBuilding" | "YearOfPlenty" | "Monopoly";
 
-export type BoardLayout = "Base" | "Extended" | "Archipelago" | "FogIslands" | "ArchipelagoExtended" | "FogIslandsExtended";
+export type BoardLayout = "Base" | "Extended" | "Archipelago" | "FogIslands" | "ArchipelagoExtended" | "FogIslandsExtended" | "FourIslands" | "FourIslandsExtended";
 
 export type CustomMap = string;
 
-export type Scenario = "Classic" | "Archipelago" | "FogIslands" | "Citadels" | "Fishermen" | "Caravans" | "Explorers";
+export type Scenario = "Classic" | "Archipelago" | "FogIslands" | "Citadels" | "Fishermen" | "Caravans" | "Explorers" | "FourIslands";
 
 export type GameConfig = { numPlayers: number, victoryPoints: number, 
 /**

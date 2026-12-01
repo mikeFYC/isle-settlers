@@ -1,10 +1,10 @@
 # Isle Settlers · 3D 典藏微雕建模与 GLB 实时管线规范
 
-本文档汇总 `isle-settlers` 全套 26 款 3D 棋子、六边形地形、港口与扩展仪式道具在子会话审阅中的**全部用户修改意见复盘**，以及对接 `web/src/board/BoardRenderer.ts`（Three.js WebGPU / WebGL2）的**几何净空、分层染色与减面压包硬性规则**。后续新增或迭代任何 3D 资产均须严格遵循本文档与共享技能 `C:/Users/zhang/.agents/skills/blender-3d-miniature/SKILL.md`。
+本文档汇总 `isle-settlers` 全套 30 款 3D 棋子、六边形地形、海框、数字圆章、港口与扩展仪式道具在子会话审阅中的**全部用户修改意见复盘**，以及对接 `web/src/board/BoardRenderer.ts`（Three.js WebGPU / WebGL2）的**几何净空、分层染色与减面压包硬性规则**。后续新增或迭代任何 3D 资产均须严格遵循本文档与共享技能 `C:/Users/zhang/.agents/skills/blender-3d-miniature/SKILL.md`。
 
 ---
 
-## 一、子会话用户修改意见全量复盘表（01–26）
+## 一、子会话用户修改意见全量复盘表（01–30）
 
 | 资产编号与名称 | 用户原话反馈 | 根因诊断 | 固化规则 |
 |---|---|---|---|
@@ -23,6 +23,8 @@
 | **23 · 黑帆蛮族旗舰** `Piece_BarbarianShip` | 「看问题，船头做的逼真霸气一点，旗子做的霸气一点」「火苗效果做的真实一点。敲鼓的鼓锤穿模了」 | 初版龙头温顺、单尾旗气势不足；单锥火苗带高光显假，战鼓鼓槌支点偏低穿透鼓面 | 船首升级前探 S 形 7 层叠甲龙狼长颈、14 枚獠牙火喉与水线三叉戟破城撞角，主桅升级三尾裂翼恶狼战斧浮雕王旗；**火盆铺焦黑木柴并拆解为 10 股顺风 S 形火舌 + 火星，烘焙 `Specular=0` 黑体辐射色阶自发光贴图**；**敲击摆件（鼓槌）抬高支点改为触面清脆回弹曲线并做全 72 帧逐顶点零穿模断言** |
 | **24 · 铁卫圣光军旗** `Prop_KnightBanner` | 「感觉像是白膜。。。。可以做成有金属质感的建模，比如冷色的银色等」 | 浅色低金属度材质在摄影棚灯光下像石膏白膜，且导出 GLB 的金属材质因子未充分拉开对比 | 严禁石膏白膜质感；全面采用冷色调秘银镜面钢 + 深锻蓝钢衬底 + 淡白金镶边的多层金属微雕对比，并校验导出 `.glb` 各金属/宝石材质的 PBR `baseColorFactor` 与 `metallicFactor` |
 | **26 · 五类产出微缩货包** `Prop_ResourceBundles` | 「麦，羊，矿都要重做。麦子可以做的真实一点，直接是麦穗的那种就行，现在的非常奇怪。羊：你不说我都认不出来，我一开始以为是云朵。矿，这个矿的部分确定不是2d的吗？」 | 羊毛用白球团簇像云朵、麦子塞实心黄芯显怪异；矿石外晶自发光过强吞没明暗棱线显得像 2D 纸片 | **微缩品类必须具象秒识别**：羊包改用盘角深脸铜铃立体美利奴绵羊，麦包改用独立麦秆束腰 + 鱼骨交错麦粒麦芒的真实金麦穗束（禁实心芯）；**矿石与晶簇严禁过曝自发光抹平三维切面**，须用平面切割倒角母岩巨石 + 高对比金属矿脉 + 受光棱线分明的实体 PBR 多面晶簇 |
+| **27 · 木镶铜拼插海框** `Prop_BoardFrame` | 「那个扇形内部的是啥?」「虽然不知道这个有啥用，先用这个版本吧」 | 初版为展示海框内壁挡浪效果放了一块深暗圆弧扇形水块，边缘呈圆盘黑块导致语义不明 | 局部海岸/海框组件的摄影棚展示水景严禁用突兀圆弧深黑水块，须用清澈翡翠孔雀蓝标准六角珊瑚浅滩海湾（导出净版 `.glb` 前剔除 `StudioOnly_*` 辅助件） |
+| **29 · 象牙鎏金数字圆章** `Prop_NumberTokens` | 「背面没有立体感, 是平面的」 | 初版圆章翻转展示背面时底面仅做了浅压纹，缺乏纵深阴影与立体结构 | 凡涉及翻转展示双面的筹码/圆章/徽章，背面严禁做平板浅浮雕，须做 25–30mm 级深内窖三维立体雕刻（阶梯蓝钢内窖 + 浑天仪立环 / 交织立体六芒星梁 + 高脊风玫瑰剑刃与星切宝石台座） |
 
 ---
 
@@ -38,12 +40,17 @@
    - **悬浮徽标避让**：高耸地标（`Prop_Harbor` 灯塔、`Prop_PirateLair` 堡垒、`Prop_SpiceVillage` 星盘宝顶）接入 `BoardRenderer.ts` 时，必须按实测 `z_max` 抬高对应 2D/Sprite 悬浮徽标（比例牌、`☠ 海盗巢`、`🏺 香料村`），确保零穿模零遮挡。
    - **3D 骰子（`Prop_DiceSet`）**：子节点 `Die_Ivory`、`Die_Crimson`、`Die_Event` 各自 Local Space 严格以 `(0,0,0)` 为中心，边长 `0.22`；Blender 局部点数朝向：`+Z=6, -Z=1, +Y=2, -Y=5, +X=3, -X=4`（对面和为 7）。
    - **五类产出货包（`Prop_ResourceBundles`）**：子节点严格对齐 `Resource` 枚举 `0..4`（`Res_Brick`、`Res_Lumber`、`Res_Wool`、`Res_Grain`、`Res_Ore`），各自 Local Space 底部中心归一至 `(0,0,0)`。
+   - **棋盘外海框与海域/仪式套件（`27–30`）**：
+     - `Prop_BoardFrame`（`Frame_Straight` `X ∈ [-0.5, 0.5]`、`Frame_Joint`、`Frame_Compass`、`Frame_CompassNeedle`）：沿棋盘外扩 1 圈六角护城河外边界拼装，完整包纳外海 `Prop_Harbor` 与沿海 `Prop_FishShoal`；
+     - `Tile_Sea`（代码 `6`）：放置于 `y = -0.130`（顶面 `-0.062 <= WATER`），保留 `Mat_Sea_Epoxy_Ocean` 顶点色渐变，开阔海格实例化 `Sea_Buoy*` 航道钟标；
+     - `Prop_NumberTokens`（`Token_Standard` 表盘 `z = 0.046`、`Token_HighProb` 表盘 `z = 0.050`）：分别承载普通点数与 `6/8` 红字圆章；
+     - `Prop_TabletopRitual`（`Ritual_DiceTray` 东南外海八角掷骰盘，骰子落定于 `trayY + 0.032`；`Ritual_RaidBuoy` 沿蛮族航道实例化 7 枚烽火浮标）。
 
 ---
 
 ## 三、分层染色、顶点色烘焙与轻量化管线规范
 
-线上前端通过 `pnpm build:models`（`scripts/build-models.mjs` + `scripts/blender_decimate.py`）将 `workshops/01..26/*.glb` 保形减面并以 `EXT_meshopt_compression` 压缩打包为 `web/public/models/pieces.glb` 与 `web/public/models/tiles.glb`（全量 26 款总包体积须控制在 **`<= 2.5 MB`** 以内）：
+线上前端通过 `pnpm build:models`（`scripts/build-models.mjs` + `scripts/blender_decimate.py`）将 `workshops/01..30/*.glb` 保形减面并以 `EXT_meshopt_compression` 压缩打包为 `web/public/models/pieces.glb` 与 `web/public/models/tiles.glb`（全量 30 款总包体积须严格控制在 **`<= 2.50 MB`** 以内）：
 
 1. **玩家染色层（`tint`）**：
    - 凡需随 `PLAYER_COLORS` 动态染色的棋子主体或战旗网格，其主图元材质槽 **`Slot 0`（`primitives[0]`）必须命名为 `Mat_Piece_Tintable`**（摄影棚渲染时可临时赋玩家蓝/红展示色，导出 `.glb` 时还原为纯白基准 `Mat_Piece_Tintable` 以供 `InstancedMesh.setColorAt` 正片叠底染色）。

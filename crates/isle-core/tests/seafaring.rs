@@ -4,12 +4,13 @@
 use isle_core::board::GOLD_NUMBERS;
 use isle_core::resources::cost;
 use isle_core::topology::{
-    ARCHIPELAGO, ARCHIPELAGO_MAP, FOG_ISLANDS, FOG_ISLANDS_MAP, NONE, Topology, edges_in,
+    ARCHIPELAGO, ARCHIPELAGO_MAP, FOG_ISLANDS, FOG_ISLANDS_MAP, FOUR_ISLANDS,
+    FOUR_ISLANDS_EXTENDED, FOUR_ISLANDS_EXTENDED_MAP, FOUR_ISLANDS_MAP, NONE, Topology, edges_in,
     vertices_in,
 };
 use isle_core::{
-    Action, BitSet, Board, BoardLayout, ConfigError, Event, GameConfig, GameState, MAX_SHIPS,
-    Phase, Resource, ResourceSet, Rng, RuleError, Scenario, Terrain,
+    Action, BitSet, Board, BoardLayout, ConfigError, CustomMap, Event, GameConfig, GameState,
+    MAX_SHIPS, Phase, Resource, ResourceSet, Rng, RuleError, Scenario, Terrain,
 };
 
 const T: &Topology = &ARCHIPELAGO;
@@ -840,5 +841,160 @@ fn discovering_gold_during_road_building_resumes_the_second_ship() {
         .unwrap();
     assert_eq!(g.players[0].hand[Resource::Brick], 1);
     assert_eq!(g.phase, Phase::RoadBuilding { remaining: 1 });
+    g.check_invariants().unwrap();
+}
+
+// ---------- four islands ----------
+
+#[test]
+fn four_islands_boards_setup_and_new_island_bonuses() {
+    // 1. 2–4 player FourIslands: 34 tiles, 4 starting islands `a..d` (1..=4), 10 harbors, `IM1:Q:...`.
+    let cfg4 = GameConfig::scenario(Scenario::FourIslands, 4);
+    assert_eq!(cfg4.victory_points, 13);
+    assert_eq!(cfg4.layout(), BoardLayout::FourIslands);
+
+    let mut rng = Rng::new(77);
+    for _ in 0..80 {
+        let b = Board::generate(&mut rng, BoardLayout::FourIslands, true);
+        assert_eq!(b.island_count(), 4);
+        assert_eq!(b.setup_vertices, b.land_vertices);
+        assert_eq!(b.harbor_kinds().len(), 10);
+        for t in 0..FOUR_ISLANDS.num_tiles {
+            match FOUR_ISLANDS_MAP[t] {
+                b'.' | b'~' => {
+                    assert_eq!(b.terrain[t], Terrain::Sea);
+                    assert_eq!(b.tile_island[t], 0);
+                }
+                ch @ b'a'..=b'd' => {
+                    assert!(b.terrain[t].is_land());
+                    assert_eq!(b.tile_island[t], ch - b'a' + 1);
+                }
+                _ => unreachable!(),
+            }
+        }
+        let cm = CustomMap::from_board(&b);
+        let code = cm.encode();
+        assert!(code.starts_with("IM1:Q:"), "unexpected code {code}");
+        assert_eq!(Board::from_custom(&CustomMap::decode(&code).unwrap()).unwrap(), b);
+    }
+
+    // 2. 5–6 player FourIslandsExtended: 46 tiles, `a..d` setup islands (1..=4) + central gold reef `e` (5), 12 harbors, `IM1:W:...`.
+    let cfg6 = GameConfig::scenario(Scenario::FourIslands, 6);
+    assert_eq!(cfg6.victory_points, 13);
+    assert_eq!(cfg6.layout(), BoardLayout::FourIslandsExtended);
+    let mut g6 = GameState::new(cfg6, 2026).unwrap();
+    assert_eq!(g6.board.island_count(), 5);
+    assert_eq!(g6.board.harbor_kinds().len(), 12);
+    let cm6 = CustomMap::from_board(&g6.board);
+    assert!(cm6.encode().starts_with("IM1:W:"));
+    for t in 0..FOUR_ISLANDS_EXTENDED.num_tiles {
+        if FOUR_ISLANDS_EXTENDED_MAP[t] == b'e' {
+            assert_eq!(g6.board.terrain[t], Terrain::Gold);
+            assert_eq!(g6.board.tile_island[t], 5);
+        }
+    }
+    // Central reef `e` (`island == 5`) is NOT allowed during initial setup, while all of `a..d` (`1..=4`) ARE open!
+    for isl in 1..=4u8 {
+        assert!(
+            vertices_in(g6.setup_spots()).any(|v| g6.board.vertex_island[v as usize] == isl),
+            "expected island {isl} to be open during setup"
+        );
+    }
+    let reef_v = (0..FOUR_ISLANDS_EXTENDED.num_vertices as u8)
+        .find(|&v| g6.board.vertex_island[v as usize] == 5)
+        .unwrap();
+    assert!(!g6.setup_spots().contains(reef_v));
+    assert_eq!(
+        g6.apply(0, Action::BuildSettlement(reef_v)),
+        Err(RuleError::WrongGround)
+    );
+    g6.check_invariants().unwrap();
+
+    // 3. Free multi-island setup & +2 VP bonus on non-home islands.
+    let mut g = GameState::new(GameConfig::scenario(Scenario::FourIslands, 2), 91).unwrap();
+    let v_a = vertices_in(g.setup_spots())
+        .find(|&v| g.board.vertex_island[v as usize] == 1)
+        .unwrap();
+    let e_a = edges_in(FOUR_ISLANDS.vertex_edge_mask[v_a as usize] & g.board.land_edges)
+        .next()
+        .unwrap();
+    g.apply(0, Action::BuildSettlement(v_a)).unwrap();
+    g.apply(0, Action::BuildRoad(e_a)).unwrap();
+
+    // Seat 1 places both setup settlements on island 2 (`b`) and island 3 (`c`).
+    let v_b = vertices_in(g.setup_spots())
+        .find(|&v| g.board.vertex_island[v as usize] == 2)
+        .unwrap();
+    let e_b = edges_in(FOUR_ISLANDS.vertex_edge_mask[v_b as usize] & g.board.land_edges)
+        .next()
+        .unwrap();
+    g.apply(1, Action::BuildSettlement(v_b)).unwrap();
+    g.apply(1, Action::BuildRoad(e_b)).unwrap();
+
+    let v_c = vertices_in(g.setup_spots())
+        .find(|&v| {
+            g.board.vertex_island[v as usize] == 3
+                && FOUR_ISLANDS.vertex_tiles[v as usize]
+                    .iter()
+                    .all(|&t| t == NONE || g.board.terrain[t as usize] != Terrain::Gold)
+        })
+        .unwrap();
+    let e_c = edges_in(FOUR_ISLANDS.vertex_edge_mask[v_c as usize] & g.board.land_edges)
+        .next()
+        .unwrap();
+    g.apply(1, Action::BuildSettlement(v_c)).unwrap();
+    g.apply(1, Action::BuildRoad(e_c)).unwrap();
+    assert_eq!(g.players[1].home_islands, (1 << 2) | (1 << 3));
+
+    // Seat 0 places 2nd setup settlement ALSO on island 1 (`a`), so islands 2, 3, 4 all remain non-home!
+    let v_a2 = vertices_in(g.setup_spots())
+        .find(|&v| {
+            g.board.vertex_island[v as usize] == 1
+                && FOUR_ISLANDS.vertex_tiles[v as usize]
+                    .iter()
+                    .all(|&t| t == NONE || g.board.terrain[t as usize] != Terrain::Gold)
+        })
+        .unwrap();
+    let e_a2 = edges_in(FOUR_ISLANDS.vertex_edge_mask[v_a2 as usize] & g.board.land_edges)
+        .next()
+        .unwrap();
+    g.apply(0, Action::BuildSettlement(v_a2)).unwrap();
+    g.apply(0, Action::BuildRoad(e_a2)).unwrap();
+    assert_eq!(g.players[0].home_islands, 1 << 1);
+    assert_eq!(g.phase, Phase::PreRoll);
+    g.check_invariants().unwrap();
+
+    // Advance into Main phase for seat 0 and connect a ship onto island 4 (`d`): earns +2 VP!
+    g.phase = Phase::Main;
+    g.dice = Some((3, 5));
+    let land_d = vertices_in(g.settlement_spots(0, false))
+        .find(|&v| {
+            g.board.vertex_island[v as usize] == 4
+                && !(FOUR_ISLANDS.vertex_edge_mask[v as usize]
+                    & g.board.sea_edges
+                    & !g.pirate_edges())
+                    .is_empty()
+        })
+        .unwrap();
+    let sea_d = edges_in(
+        FOUR_ISLANDS.vertex_edge_mask[land_d as usize] & g.board.sea_edges & !g.pirate_edges(),
+    )
+    .next()
+    .unwrap();
+    g.ships[0].insert(sea_d);
+    g.players[0].ships_left -= 1;
+    g.players[0].longest_road = g.compute_longest_road(0);
+    give(&mut g, 0, cost::SETTLEMENT);
+    let vp_before = g.public_victory_points(0);
+    let mut events = Vec::new();
+    g.apply_with(0, Action::BuildSettlement(land_d), &mut events)
+        .unwrap();
+    assert_eq!(g.public_victory_points(0), vp_before + 3);
+    assert_eq!(g.players[0].islands, 1 << 4);
+    assert!(events.contains(&Event::IslandSettled {
+        player: 0,
+        island: 4,
+        points: 2,
+    }));
     g.check_invariants().unwrap();
 }

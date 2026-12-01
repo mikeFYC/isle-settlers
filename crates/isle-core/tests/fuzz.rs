@@ -664,4 +664,28 @@ fn custom_maps_self_play_preserve_invariants_across_all_scenarios() {
     }
     assert!(saw_mission, "expected explorer missions in fuzz games");
     assert!(e_finished >= 18, "only {e_finished}/30 explorers fuzz games finished");
+
+    // 8. FourIslands across 2–6 players (including SpecialBuild, Paired Turns & Event Deck).
+    let mut fi_finished = 0;
+    let mut saw_new_island = false;
+    for seed in 0..24 {
+        let players = 2 + (seed % 5) as u8;
+        let g = play_config(
+            GameConfig {
+                friendly_robber: seed % 2 == 0,
+                paired_turns: players > 4 && seed % 2 == 1,
+                event_deck: seed % 3 == 0,
+                ..GameConfig::scenario(Scenario::FourIslands, players)
+            },
+            12_000 + seed,
+            true,
+        );
+        saw_new_island |= (0..g.num_players()).any(|p| g.players[p].islands != 0);
+        if let Some(w) = g.winner {
+            fi_finished += 1;
+            assert!(g.victory_points(w) >= g.target_victory_points(w));
+        }
+    }
+    assert!(saw_new_island, "expected new-island bonuses in FourIslands fuzz games");
+    assert!(fi_finished >= 14, "only {fi_finished}/24 FourIslands fuzz games finished");
 }

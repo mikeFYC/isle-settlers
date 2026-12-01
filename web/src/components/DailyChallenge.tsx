@@ -28,9 +28,11 @@ const SCENARIO_BADGES: Record<string, { icon: string; fallbackName: string }> = 
   Classic: { icon: '🏝️', fallbackName: '经典本岛' },
   Archipelago: { icon: '⛵', fallbackName: '蔚蓝群岛' },
   FogIslands: { icon: '🌫️', fallbackName: '迷雾群岛' },
+  FourIslands: { icon: '🧭', fallbackName: '四岛海疆' },
   Citadels: { icon: '🏰', fallbackName: '铁卫城邦' },
   Fishermen: { icon: '🐟', fallbackName: '丰饶渔港' },
   Caravans: { icon: '🐪', fallbackName: '骆驼商队' },
+  Explorers: { icon: '🏴‍☠️', fallbackName: '远洋征途' },
 };
 
 function formatScenarioBadge(scenario: string): string {

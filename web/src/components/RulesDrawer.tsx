@@ -46,6 +46,18 @@ const SCENARIO_TABS: { id: Scenario; label: string; vp: number; tagline: string;
     ],
   },
   {
+    id: 'FourIslands',
+    label: '四岛争霸',
+    vp: 13,
+    tagline: '四岛十字海疆与跨岛拓荒 · 默认 13 分获胜（支持 2–6 人）',
+    bullets: [
+      '版图由十字海峡分隔为 NW / NE / SW / SE 四座均衡主岛（5–6 人模式海峡中央额外矗立双格黄金暗礁岛）。',
+      '开局两轮建村可在四座主岛任意合法交叉点自由落子（既可同岛深耕，也可分跨两岛起手）。',
+      '对局中每当玩家首次在自己未曾开局落子的其他岛屿建立村庄，立即获得 +2 公开新岛开拓分！',
+      '完整启用造船、每回合移船、金矿自选资源、海盗封锁抢牌与最长连续商路（+2分）。',
+    ],
+  },
+  {
     id: 'Citadels',
     label: '城邦与铁卫',
     vp: 13,
@@ -107,7 +119,10 @@ export function RulesModal(props: {
     () => SCENARIO_TABS.find((s) => s.id === selectedScenario()) ?? SCENARIO_TABS[0],
   );
   const isSeafaringTab = () =>
-    selectedScenario() === 'Archipelago' || selectedScenario() === 'FogIslands';
+    selectedScenario() === 'Archipelago' ||
+    selectedScenario() === 'FogIslands' ||
+    selectedScenario() === 'FourIslands' ||
+    selectedScenario() === 'Explorers';
   const isCitadelsTab = () => selectedScenario() === 'Citadels';
 
   const activeVariants = createMemo(() => {

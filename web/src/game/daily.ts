@@ -32,6 +32,7 @@ const DAILY_SCENARIO_ROTATION: readonly Scenario[] = [
   'Classic',
   'Archipelago',
   'FogIslands',
+  'FourIslands',
   'Citadels',
   'Fishermen',
   'Caravans',
@@ -63,6 +64,11 @@ const SCENARIO_META: Record<string, ScenarioMeta> = {
     name: '迷雾群岛',
     defaultVp: 12,
     tagline: '探索未知迷雾海域，翻开隐秘富饶群岛',
+  },
+  FourIslands: {
+    name: '四岛海疆',
+    defaultVp: 13,
+    tagline: '四岛自由落子隔海争锋，登陆新岛斩获开拓高分',
   },
   Citadels: {
     name: '铁卫城邦',

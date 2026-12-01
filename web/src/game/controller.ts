@@ -125,7 +125,9 @@ export function createGame(source: GameSource, renderer: BoardRenderer) {
     source.board.layout === 'Archipelago' ||
     source.board.layout === 'FogIslands' ||
     source.board.layout === 'ArchipelagoExtended' ||
-    source.board.layout === 'FogIslandsExtended';
+    source.board.layout === 'FogIslandsExtended' ||
+    source.board.layout === 'FourIslands' ||
+    source.board.layout === 'FourIslandsExtended';
   const citadels = source.board.config.scenario === 'Citadels';
   const fishermen = source.board.config.scenario === 'Fishermen';
   const caravans = source.board.config.scenario === 'Caravans';

@@ -943,7 +943,8 @@ function addTerrainRelief(
 
 function buildTerrainTileMesh(terrain: Terrain, resolved: Required<StlExportOptions>): TriangleMesh {
   const mesh = new TriangleMesh();
-  const hasRecess = resolved.tokenRecess && terrain !== 'Desert' && terrain !== 'Sea';
+  const hasRecess =
+    resolved.tokenRecess && terrain !== 'Desert' && terrain !== 'Sea' && terrain !== 'Fog';
   addHexBase(mesh, resolved.hexSideMm, resolved.baseHeightMm, hasRecess, resolved.magnetSlots);
   addTerrainRelief(
     mesh,

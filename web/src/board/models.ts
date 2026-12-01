@@ -63,6 +63,10 @@ export interface TileLayers extends AssetLayers {
   cartPivot?: [number, number, number];
   cartSlideAxis?: [number, number, number];
   cartSlideAmp?: number;
+  buoyStatic?: THREE.BufferGeometry;
+  buoyGlow?: THREE.BufferGeometry;
+  buoyCoolGlow?: THREE.BufferGeometry;
+  buoyPivot?: [number, number, number];
 }
 
 export interface HarborLayers extends AssetLayers {
@@ -137,6 +141,24 @@ export interface DiceSetLayers {
   event?: THREE.BufferGeometry;
 }
 
+export interface BoardFrameLayers {
+  straight: AssetLayers;
+  joint: AssetLayers;
+  compass: AssetLayers;
+  needle: AssetLayers;
+  needleOffset: [number, number, number];
+}
+
+export interface NumberTokenLayers {
+  std: AssetLayers;
+  high: AssetLayers;
+}
+
+export interface TabletopRitualLayers {
+  tray: AssetLayers;
+  buoy: AssetLayers;
+}
+
 export interface PieceModelSet {
   settlement: AssetLayers;
   city: CityLayers;
@@ -152,6 +174,7 @@ export interface PieceModelSet {
   bridge: BridgeLayers;
   dice: DiceSetLayers;
   resourceBundles: AssetLayers[];
+  tabletopRitual?: TabletopRitualLayers;
 }
 
 export interface TileModelSet {
@@ -160,6 +183,8 @@ export interface TileModelSet {
   pirateLair?: PirateLairLayers;
   spiceVillage?: SpiceVillageLayers;
   fishShoal?: FishShoalLayers;
+  boardFrame?: BoardFrameLayers;
+  numberTokens?: NumberTokenLayers;
 }
 
 const TILE_NODE_TO_CODE: Record<string, number> = {
@@ -169,6 +194,7 @@ const TILE_NODE_TO_CODE: Record<string, number> = {
   Tile_Fields: 3,
   Tile_Mountains: 4,
   Tile_Desert: 5,
+  Tile_Sea: 6,
   Tile_Gold: 7,
   Tile_Fog: 8,
 };
@@ -259,6 +285,7 @@ function unpackMeshGeometry(
   if (!normAttr) {
     out.computeVertexNormals();
   }
+  out.computeBoundingBox();
   out.computeBoundingSphere();
   return out;
 }
@@ -306,6 +333,26 @@ function readStandardLayers(root: THREE.Object3D): AssetLayers {
   return layers;
 }
 
+function readPrefixedLayers(root: THREE.Object3D, tag: string): AssetLayers {
+  const layers: AssetLayers = {};
+  const prefix = `__${tag}_`;
+  for (const child of root.children) {
+    if (!(child as THREE.Mesh).isMesh) continue;
+    const mesh = child as THREE.Mesh;
+    const idx = child.name.indexOf(prefix);
+    if (idx < 0) continue;
+    const role = child.name.slice(idx + prefix.length);
+    if (role === 'static' || role === 'tint' || role === 'glow' || role === 'coolglow' || role === 'track') {
+      layers[role] = unpackMeshGeometry(mesh);
+    } else if (role === 'veil') {
+      layers.veil = unpackMeshGeometry(mesh, undefined, true);
+    } else if (role === 'beam') {
+      layers.beam = unpackMeshGeometry(mesh, undefined, true);
+    }
+  }
+  return layers;
+}
+
 function disposeSceneRaw(scene: THREE.Object3D) {
   scene.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -342,6 +389,7 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
       const bannerRoot = byName.get('Prop_KnightBanner');
       const diceRoot = byName.get('Prop_DiceSet');
       const bundlesRoot = byName.get('Prop_ResourceBundles');
+      const ritualRoot = byName.get('Prop_TabletopRitual');
 
       if (!cityRoot || !settleRoot || !roadRoot) return null;
 
@@ -483,6 +531,15 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         }
       }
 
+      let tabletopRitual: TabletopRitualLayers | undefined;
+      if (ritualRoot) {
+        const tray = readPrefixedLayers(ritualRoot, 'tray');
+        const buoy = readPrefixedLayers(ritualRoot, 'buoy');
+        if (tray.static || tray.glow || buoy.static || buoy.glow) {
+          tabletopRitual = { tray, buoy };
+        }
+      }
+
       return {
         settlement: readStandardLayers(settleRoot),
         city: { ...readStandardLayers(cityRoot), flagStatic, flagTint, flagPivot },
@@ -526,6 +583,7 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         },
         dice,
         resourceBundles,
+        tabletopRitual,
       };
     } finally {
       disposeSceneRaw(scene);
@@ -548,8 +606,36 @@ export function loadTileModels(): Promise<TileModelSet | null> {
       let pirateLair: PirateLairLayers | undefined;
       let spiceVillage: SpiceVillageLayers | undefined;
       let fishShoal: FishShoalLayers | undefined;
+      let boardFrame: BoardFrameLayers | undefined;
+      let numberTokens: NumberTokenLayers | undefined;
 
       for (const root of scene.children) {
+        if (root.name === 'Prop_BoardFrame') {
+          const straight = readPrefixedLayers(root, 'straight');
+          const joint = readPrefixedLayers(root, 'joint');
+          const compass = readPrefixedLayers(root, 'compass');
+          const needle = readPrefixedLayers(root, 'needle');
+          let needleOffset: [number, number, number] = [0, 0.045, 0];
+          for (const ch of root.children) {
+            if ((ch as THREE.Mesh).isMesh && ch.name.includes('__needle_')) {
+              const mesh = ch as THREE.Mesh;
+              needleOffset = asVec3Tuple(mesh.userData?.needleOffset, needleOffset);
+              break;
+            }
+          }
+          if (straight.static || joint.static || compass.static) {
+            boardFrame = { straight, joint, compass, needle, needleOffset };
+          }
+          continue;
+        }
+        if (root.name === 'Prop_NumberTokens') {
+          const std = readPrefixedLayers(root, 'std');
+          const high = readPrefixedLayers(root, 'high');
+          if (std.static || high.static) {
+            numberTokens = { std, high };
+          }
+          continue;
+        }
         if (root.name === 'Prop_Harbor') {
           let flagPivot: [number, number, number] = [0.2189, 0.796, -0.1061];
           let flagStatic: THREE.BufferGeometry | undefined;
@@ -681,12 +767,26 @@ export function loadTileModels(): Promise<TileModelSet | null> {
             } else {
               entry.cartCoolGlow = unpackMeshGeometry(mesh, pivot);
             }
+          } else if (
+            ch.name.endsWith('__buoy_static') ||
+            ch.name.endsWith('__buoy_glow') ||
+            ch.name.endsWith('__buoy_coolglow')
+          ) {
+            const pivot = asVec3Tuple(mesh.userData?.pivot, entry.buoyPivot ?? [0, 0.068, 0]);
+            entry.buoyPivot = pivot;
+            if (ch.name.endsWith('__buoy_static')) {
+              entry.buoyStatic = unpackMeshGeometry(mesh, pivot);
+            } else if (ch.name.endsWith('__buoy_glow')) {
+              entry.buoyGlow = unpackMeshGeometry(mesh, pivot);
+            } else {
+              entry.buoyCoolGlow = unpackMeshGeometry(mesh, pivot);
+            }
           }
         }
         tiles[code] = entry;
       }
 
-      return { tiles, harbor, pirateLair, spiceVillage, fishShoal };
+      return { tiles, harbor, pirateLair, spiceVillage, fishShoal, boardFrame, numberTokens };
     } finally {
       disposeSceneRaw(scene);
     }

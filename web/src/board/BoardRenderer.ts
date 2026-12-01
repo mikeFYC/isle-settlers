@@ -24,7 +24,6 @@ import {
   type TileModelSet,
 } from './models';
 import {
-  BEACH,
   METROPOLIS_COLORS,
   PLAYER_COLORS,
   RESOURCE_COLORS,
@@ -265,6 +264,45 @@ interface SmokeSourceSpot {
   seed: number;
 }
 
+interface CompassNeedleSpot {
+  x: number;
+  y: number;
+  z: number;
+  phase: number;
+}
+
+interface SeaBuoySpot {
+  tile: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  phase: number;
+}
+
+interface FrameEdgeSpec {
+  mx: number;
+  mz: number;
+  nx: number;
+  nz: number;
+  yaw: number;
+}
+
+interface FrameVertexSpec {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  yaw: number;
+}
+
+export interface WorkshopInteractiveState {
+  enabled: boolean;
+  paintDrag: boolean;
+  conflictTiles?: ReadonlySet<number>;
+  selectedTile?: number | null;
+}
+
 const ECO_ACTIVE_WINDOW_MS = 9500;
 const PRODUCTION_BOOST_MS = 2600;
 const SMOKE_PUFFS_PER_CHIMNEY = 3;
@@ -378,14 +416,11 @@ const TILE_HEIGHT = 0.22;
 const TOP = TILE_HEIGHT;
 const SQRT3_2 = Math.sqrt(3) / 2;
 const PIPS = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
-/** Margin (world units) kept visible around the outermost tile centres: tiles plus harbor labels. */
-const MARGIN_X = 1.74;
-const MARGIN_Z = 1.42;
+/** Margin (world units) kept visible around the outermost tile centres: tiles, harbors & moat frame. */
+const MARGIN_X = 2.65;
+const MARGIN_Z = 2.45;
 /** Instance capacity for per-spot meshes; covers 5–6 player seafaring boards (165 edges). */
 const MAX_SPOTS = 192;
-/** Beach outline: distance from the outermost tile centres at the top and the foot of the sand. */
-const BEACH_TOP = 1.55;
-const BEACH_FOOT = 1.94;
 const CAMERA_DIR = new THREE.Vector3(0, 10.5, 8.5).normalize();
 const DROP_MS = 420;
 const ROBBER_MS = 550;
@@ -410,66 +445,374 @@ function prng(seed: number) {
   };
 }
 
-/** Convex hull (counter-clockwise, no collinear points) of 2D points. */
-function convexHull(points: [number, number][]): [number, number][] {
-  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: [number, number][]) => {
-    const out: [number, number][] = [];
-    for (const p of list) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 1e-9) out.pop();
-      out.push(p);
-    }
-    out.pop();
-    return out;
-  };
-  return [...half(pts), ...half([...pts].reverse())];
-}
+const HEX_LATTICE_NEIGHBORS: readonly [number, number][] = [
+  [1, -3],
+  [2, 0],
+  [1, 3],
+  [-1, 3],
+  [-2, 0],
+  [-1, -3],
+];
 
-/** Moves every edge of a convex counter-clockwise polygon outwards by `d`. */
-function offsetPolygon(poly: [number, number][], d: number): [number, number][] {
-  const n = poly.length;
-  const normal = (i: number): [number, number] => {
-    const [ax, az] = poly[i];
-    const [bx, bz] = poly[(i + 1) % n];
-    const len = Math.hypot(bx - ax, bz - az);
-    return [(bz - az) / len, -(bx - ax) / len];
-  };
-  // Corners sharper than a right angle are bevelled (two points), so a
-  // small island's beach does not shoot out a long spike. The choice depends
-  // only on the angle, so offsets of one polygon keep the same vertex count.
-  return poly.flatMap((p, i): [number, number][] => {
-    const n1 = normal((i - 1 + n) % n);
-    const n2 = normal(i);
-    const dot = n1[0] * n2[0] + n1[1] * n2[1];
-    if (dot < 0) {
-      return [
-        [p[0] + n1[0] * d, p[1] + n1[1] * d],
-        [p[0] + n2[0] * d, p[1] + n2[1] * d],
-      ];
-    }
-    const k = d / (1 + dot);
-    return [[p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k]];
-  });
-}
+const HEX_CORNER_OFFSETS: readonly [number, number][] = [
+  [0, -2],
+  [1, -1],
+  [1, 1],
+  [0, 2],
+  [-1, 1],
+  [-1, -1],
+];
 
-/** A sand bank: flat top polygon `top` at y = 0 sloping down to `foot` at y = -height. */
-function bankGeometry(top: [number, number][], foot: [number, number][], height: number) {
-  const pos: number[] = [];
-  const n = top.length;
-  // Hull points are counter-clockwise in (x, z); seen from above (+y) that is clockwise.
-  for (let i = 1; i < n - 1; i++) pos.push(top[0][0], 0, top[0][1], top[i + 1][0], 0, top[i + 1][1], top[i][0], 0, top[i][1]);
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [a, b, c, d] = [top[i], top[j], foot[i], foot[j]];
-    pos.push(a[0], 0, a[1], b[0], 0, b[1], c[0], -height, c[1]);
-    pos.push(b[0], 0, b[1], d[0], -height, d[1], c[0], -height, c[1]);
+function chaikinClosedLoop(pts: readonly [number, number][], iterations = 2): [number, number][] {
+  let cur: [number, number][] = pts.map(([x, z]) => [x, z]);
+  for (let it = 0; it < iterations; it++) {
+    const n = cur.length;
+    if (n < 3) break;
+    const next: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const a = cur[i];
+      const b = cur[(i + 1) % n];
+      next.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
+      next.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+    }
+    cur = next;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
+  return cur;
+}
+
+/**
+ * Extracts exact closed coastal boundary loops (clockwise around islands, counter-clockwise
+ * around enclosed inner lagoons) and builds smooth concave-bay-hugging sand beach &
+ * turquoise coral-reef shallow ribbons with zero bay bridging and zero strait overlap.
+ */
+function buildCoastalShorelineGeometries(
+  topology: Topology,
+  vertexXZ: readonly [number, number][],
+  terrain: readonly number[],
+): { beach: THREE.BufferGeometry; shallows: THREE.BufferGeometry } {
+  const halfEdges = new Map<string, [number, number]>();
+  const numTiles = Math.min(terrain.length, Math.floor(topology.tilePos.length / 2));
+
+  for (let t = 0; t < numTiles; t++) {
+    const code = terrain[t];
+    if (code === undefined || code < 0 || code === SEA_TERRAIN || code === FOG_TERRAIN) continue;
+    for (let k = 0; k < 6; k++) {
+      const va = topology.tileVertices[t * 6 + k];
+      const vb = topology.tileVertices[t * 6 + ((k + 1) % 6)];
+      halfEdges.set(`${va}:${vb}`, [va, vb]);
+    }
+  }
+
+  const nextVertex = new Map<number, number>();
+  for (const [va, vb] of halfEdges.values()) {
+    if (!halfEdges.has(`${vb}:${va}`)) {
+      nextVertex.set(va, vb);
+    }
+  }
+
+  const visited = new Set<number>();
+  const rawLoops: [number, number][][] = [];
+  for (const startV of nextVertex.keys()) {
+    if (visited.has(startV)) continue;
+    const loop: [number, number][] = [];
+    let cur: number | undefined = startV;
+    while (cur !== undefined && !visited.has(cur)) {
+      visited.add(cur);
+      const pt = vertexXZ[cur];
+      if (pt) loop.push(pt);
+      cur = nextVertex.get(cur);
+    }
+    if (loop.length >= 3) rawLoops.push(loop);
+  }
+
+  const beachPos: number[] = [];
+  const beachCol: number[] = [];
+  const shalPos: number[] = [];
+  const shalCol: number[] = [];
+
+  const cSandDry = new THREE.Color(0xdec793);
+  const cSandBerm = new THREE.Color(0xebd8ac);
+  const cSandWet = new THREE.Color(0xb69661);
+  const cSurfFoam = new THREE.Color(0xe4f8fb);
+  const cShalSurf = new THREE.Color(0xbaf6fa);
+  const cShalReef = new THREE.Color(0x1fb3c3);
+  const cShalDeep = new THREE.Color(0x186e8b);
+
+  const pushTri3 = (
+    posOut: number[],
+    colOut: number[],
+    a: [number, number, number],
+    ca: [number, number, number],
+    b: [number, number, number],
+    cb: [number, number, number],
+    c: [number, number, number],
+    cc: [number, number, number],
+  ) => {
+    posOut.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    colOut.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+  };
+
+  const pushTri4 = (
+    posOut: number[],
+    colOut: number[],
+    a: [number, number, number],
+    ca: [number, number, number, number],
+    b: [number, number, number],
+    cb: [number, number, number, number],
+    c: [number, number, number],
+    cc: [number, number, number, number],
+  ) => {
+    posOut.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    colOut.push(ca[0], ca[1], ca[2], ca[3], cb[0], cb[1], cb[2], cb[3], cc[0], cc[1], cc[2], cc[3]);
+  };
+
+  for (const rawLoop of rawLoops) {
+    const pts = chaikinClosedLoop(rawLoop, 2);
+    const n = pts.length;
+    if (n < 3) continue;
+
+    const segNorms: [number, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % n];
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz) || 1;
+      segNorms.push([dz / len, -dx / len]);
+    }
+
+    const vNorms: [number, number][] = [];
+    const arcS: number[] = [0];
+    for (let i = 0; i < n; i++) {
+      const nPrev = segNorms[(i - 1 + n) % n];
+      const nCur = segNorms[i];
+      let bx = nPrev[0] + nCur[0];
+      let bz = nPrev[1] + nCur[1];
+      const bLen = Math.hypot(bx, bz);
+      if (bLen > 1e-5) {
+        bx /= bLen;
+        bz /= bLen;
+      } else {
+        bx = nCur[0];
+        bz = nCur[1];
+      }
+      const dot = Math.max(0.68, bx * nCur[0] + bz * nCur[1]);
+      const miter = Math.min(1.24, 1 / dot);
+      vNorms.push([bx * miter, bz * miter]);
+      if (i > 0) {
+        arcS.push(arcS[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      }
+    }
+
+    const beachRings: [number, number, number][][] = [[], [], [], []];
+    const beachRingCols: [number, number, number][][] = [[], [], [], []];
+    const shalRings: [number, number, number][][] = [[], [], []];
+    const shalRingCols: [number, number, number, number][][] = [[], [], []];
+
+    for (let i = 0; i < n; i++) {
+      const [px, pz] = pts[i];
+      const [nx, nz] = vNorms[i];
+      const s = arcS[i];
+      const swash = Math.sin(s * 2.4 + px * 0.7) * 0.016 + Math.cos(s * 4.1 - pz * 0.6) * 0.009;
+      const reefWave = Math.sin(s * 1.65 - px * 0.5) * 0.024;
+      const shade = 0.96 + 0.04 * Math.sin(s * 3.1 + 1.2);
+
+      beachRings[0].push([px - nx * 0.18, 0.004, pz - nz * 0.18]);
+      beachRings[1].push([px + nx * (0.045 + swash * 0.35), -0.008, pz + nz * (0.045 + swash * 0.35)]);
+      beachRings[2].push([px + nx * (0.165 + swash), -0.068, pz + nz * (0.165 + swash)]);
+      beachRings[3].push([px + nx * (0.255 + swash * 1.25), -0.118, pz + nz * (0.255 + swash * 1.25)]);
+
+      beachRingCols[0].push([cSandDry.r * shade, cSandDry.g * shade, cSandDry.b * shade]);
+      beachRingCols[1].push([cSandBerm.r * shade, cSandBerm.g * shade, cSandBerm.b * shade]);
+      beachRingCols[2].push([cSandWet.r * shade, cSandWet.g * shade, cSandWet.b * shade]);
+      beachRingCols[3].push([cSurfFoam.r, cSurfFoam.g, cSurfFoam.b]);
+
+      shalRings[0].push([px + nx * (0.195 + swash), -0.114, pz + nz * (0.195 + swash)]);
+      shalRings[1].push([px + nx * (0.355 + reefWave), -0.129, pz + nz * (0.355 + reefWave)]);
+      shalRings[2].push([px + nx * (0.545 + reefWave * 1.2), -0.137, pz + nz * (0.545 + reefWave * 1.2)]);
+
+      const foamPulse = 0.68 + 0.16 * Math.sin(s * 3.8 + pz);
+      shalRingCols[0].push([cShalSurf.r, cShalSurf.g, cShalSurf.b, foamPulse]);
+      shalRingCols[1].push([cShalReef.r, cShalReef.g, cShalReef.b, 0.56]);
+      shalRingCols[2].push([cShalDeep.r, cShalDeep.g, cShalDeep.b, 0.0]);
+    }
+
+    for (let band = 0; band < 3; band++) {
+      const r0 = beachRings[band];
+      const r1 = beachRings[band + 1];
+      const c0 = beachRingCols[band];
+      const c1 = beachRingCols[band + 1];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        pushTri3(beachPos, beachCol, r0[i], c0[i], r0[j], c0[j], r1[i], c1[i]);
+        pushTri3(beachPos, beachCol, r0[j], c0[j], r1[j], c1[j], r1[i], c1[i]);
+      }
+    }
+
+    for (let band = 0; band < 2; band++) {
+      const r0 = shalRings[band];
+      const r1 = shalRings[band + 1];
+      const c0 = shalRingCols[band];
+      const c1 = shalRingCols[band + 1];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        pushTri4(shalPos, shalCol, r0[i], c0[i], r0[j], c0[j], r1[i], c1[i]);
+        pushTri4(shalPos, shalCol, r0[j], c0[j], r1[j], c1[j], r1[i], c1[i]);
+      }
+    }
+  }
+
+  const beach = new THREE.BufferGeometry();
+  if (beachPos.length) {
+    beach.setAttribute('position', new THREE.Float32BufferAttribute(beachPos, 3));
+    beach.setAttribute('color', new THREE.Float32BufferAttribute(beachCol, 3));
+    beach.computeVertexNormals();
+  }
+
+  const shallows = new THREE.BufferGeometry();
+  if (shalPos.length) {
+    shallows.setAttribute('position', new THREE.Float32BufferAttribute(shalPos, 3));
+    shallows.setAttribute('color', new THREE.Float32BufferAttribute(shalCol, 4));
+    shallows.computeVertexNormals();
+  }
+
+  return { beach, shallows };
+}
+
+/**
+ * Expands `BoardCells` by 1 ring of outer-sea `MoatCells` (`BoardCells ∪ MoatCells`)
+ * and extracts the ordered outer boundary edges, joint vertices, and 4 corner compass spots.
+ */
+function computeMoatFrameBoundary(topology: Topology): {
+  edges: FrameEdgeSpec[];
+  joints: FrameVertexSpec[];
+  compassIndices: number[];
+  maxAbsX: number;
+  maxAbsZ: number;
+} {
+  const unionMap = new Map<string, [number, number]>();
+  for (let i = 0; i < topology.tilePos.length; i += 2) {
+    const cx = topology.tilePos[i];
+    const cy = topology.tilePos[i + 1];
+    unionMap.set(`${cx},${cy}`, [cx, cy]);
+    for (const [dx, dy] of HEX_LATTICE_NEIGHBORS) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      unionMap.set(`${nx},${ny}`, [nx, ny]);
+    }
+  }
+
+  const nextCorner = new Map<string, { toKey: string; a: [number, number]; b: [number, number] }>();
+  for (const [cx, cy] of unionMap.values()) {
+    for (let k = 0; k < 6; k++) {
+      const [ndx, ndy] = HEX_LATTICE_NEIGHBORS[k];
+      if (unionMap.has(`${cx + ndx},${cy + ndy}`)) continue;
+      const c0 = HEX_CORNER_OFFSETS[k];
+      const c1 = HEX_CORNER_OFFSETS[(k + 1) % 6];
+      const ax = cx + c0[0];
+      const ay = cy + c0[1];
+      const bx = cx + c1[0];
+      const by = cy + c1[1];
+      nextCorner.set(`${ax},${ay}`, { toKey: `${bx},${by}`, a: lattice(ax, ay), b: lattice(bx, by) });
+    }
+  }
+
+  const visited = new Set<string>();
+  let bestLoop: [number, number][] = [];
+  let bestSpan = -1;
+
+  for (const startKey of nextCorner.keys()) {
+    if (visited.has(startKey)) continue;
+    const pts: [number, number][] = [];
+    let cur: string | undefined = startKey;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    while (cur !== undefined && !visited.has(cur)) {
+      visited.add(cur);
+      const step = nextCorner.get(cur);
+      if (!step) break;
+      pts.push(step.a);
+      if (step.a[0] < minX) minX = step.a[0];
+      if (step.a[0] > maxX) maxX = step.a[0];
+      cur = step.toKey;
+    }
+    const span = maxX - minX;
+    if (pts.length >= 6 && span > bestSpan) {
+      bestSpan = span;
+      bestLoop = pts;
+    }
+  }
+
+  const edges: FrameEdgeSpec[] = [];
+  const joints: FrameVertexSpec[] = [];
+  let maxAbsX = 0;
+  let maxAbsZ = 0;
+  const n = bestLoop.length;
+
+  for (let i = 0; i < n; i++) {
+    const a = bestLoop[i];
+    const b = bestLoop[(i + 1) % n];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dz / len;
+    const nz = -dx / len;
+    edges.push({
+      mx: (a[0] + b[0]) * 0.5,
+      mz: (a[1] + b[1]) * 0.5,
+      nx,
+      nz,
+      yaw: Math.atan2(nx, nz),
+    });
+    if (Math.abs(a[0]) > maxAbsX) maxAbsX = Math.abs(a[0]);
+    if (Math.abs(a[1]) > maxAbsZ) maxAbsZ = Math.abs(a[1]);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const prevE = edges[(i - 1 + n) % n];
+    const curE = edges[i];
+    let bx = prevE.nx + curE.nx;
+    let bz = prevE.nz + curE.nz;
+    const bl = Math.hypot(bx, bz) || 1;
+    bx /= bl;
+    bz /= bl;
+    joints.push({
+      x: bestLoop[i][0],
+      z: bestLoop[i][1],
+      nx: bx,
+      nz: bz,
+      yaw: Math.atan2(bx, bz),
+    });
+  }
+
+  // Pick 4 distinct outer convex vertices closest to NW, NE, SE, SW quadrant diagonals
+  const quadDirs: readonly [number, number][] = [
+    [-0.7071, -0.7071],
+    [0.7071, -0.7071],
+    [0.7071, 0.7071],
+    [-0.7071, 0.7071],
+  ];
+  const compassIndices: number[] = [];
+  for (const [qx, qz] of quadDirs) {
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (compassIndices.includes(i)) continue;
+      const prevE = edges[(i - 1 + n) % n];
+      const curE = edges[i];
+      // Outward normals turning clockwise (`cross >= -0.05`) mark outer convex corners
+      const cross = prevE.nx * curE.nz - prevE.nz * curE.nx;
+      if (cross < -0.05) continue;
+      const score = joints[i].x * qx + joints[i].z * qz;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) compassIndices.push(bestIdx);
+  }
+
+  return { edges, joints, compassIndices, maxAbsX, maxAbsZ };
 }
 
 function std(color: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
@@ -653,6 +996,7 @@ const seaRingGeometry = new THREE.RingGeometry(0.9, 0.97, 6, 1, Math.PI / 6).rot
 const fogPadGeometry = new THREE.CylinderGeometry(0.92, 0.96, 0.06, 6);
 const tokenGeometry = new THREE.CylinderGeometry(0.25, 0.25, 0.05, 24);
 const labelGeometry = new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2);
+const sculptedDialLabelGeometry = new THREE.CircleGeometry(0.156, 32).rotateX(-Math.PI / 2);
 const vertexMarkerGeometry = new THREE.CylinderGeometry(0.14, 0.14, 0.05, 20);
 const edgeMarkerGeometry = new THREE.BoxGeometry(0.5, 0.05, 0.14);
 const tileMarkerGeometry = new THREE.RingGeometry(0.72, 0.86, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2);
@@ -979,6 +1323,10 @@ export class BoardRenderer {
   onBackendChange?: (backend: Backend) => void;
   /** Called when a highlighted spot is clicked or tapped. */
   onPick?: (kind: PickKind, id: number) => void;
+  /** Called in workshop mode when a coastal harbor dock or medallion is clicked. */
+  onPickHarbor?: (slot: number) => void;
+  /** Called in workshop mode when a hex tile is clicked or dragged across. */
+  onWorkshopPaintTile?: (tile: number, isDrag: boolean) => void;
   /** Called when the pointer hovers over a board tile (or `null` when leaving tiles / dragging). */
   onHoverTile?: (hover: TileHover | null) => void;
 
@@ -1025,11 +1373,18 @@ export class BoardRenderer {
   private activeResourceBursts: ResourceBurstInstance[] = [];
   private readonly diceGroup = new THREE.Group();
   private readonly diceMaterial: THREE.MeshStandardMaterial;
+  private diceTrayGroup: THREE.Group | null = null;
+  private diceAnchor: [number, number] = [4.5, 2.9];
   private dieIvoryMesh: THREE.Mesh | null = null;
   private dieCrimsonMesh: THREE.Mesh | null = null;
   private dieEventMesh: THREE.Mesh | null = null;
   private activeDiceSpecs: DiceAnimSpec[] = [];
   private diceAnimStart = -1e9;
+  private glbRaidBuoysStatic: THREE.InstancedMesh | null = null;
+  private glbRaidBuoysGlow: THREE.InstancedMesh | null = null;
+  private raidBuoyFireMat: THREE.MeshBasicMaterial | null = null;
+  private barbarianPosValue: number | null = null;
+  private barbarianStepsValue = 7;
   private barbarianPennant: THREE.Mesh | null = null;
   private barbarianForePennant: THREE.Mesh | null = null;
   private barbarianFireMat: THREE.MeshBasicMaterial | null = null;
@@ -1042,6 +1397,10 @@ export class BoardRenderer {
   private pastureSheepSpots: PastureSheepSpot[] = [];
   private mountainCarts: LayeredBatch | null = null;
   private mountainCartSpots: MountainCartSpot[] = [];
+  private seaBuoys: LayeredBatch | null = null;
+  private seaBuoySpots: SeaBuoySpot[] = [];
+  private compassNeedles: LayeredBatch | null = null;
+  private compassNeedleSpots: CompassNeedleSpot[] = [];
   private bannerGroups: BannerGroup[] = [];
   private harborSkiffs: THREE.InstancedMesh | null = null;
   private harborSkiffSpots: HarborSkiffSpot[] = [];
@@ -1069,32 +1428,38 @@ export class BoardRenderer {
   private readonly seatEmblemMaterials = new Map<number, THREE.SpriteMaterial>();
   private readonly seatEmblemSprites: THREE.Sprite[] = [];
   private readonly markers: Record<PickKind, THREE.InstancedMesh>;
+  private readonly workshopOverlays: THREE.InstancedMesh;
   private readonly robber = new THREE.Group();
   private readonly resizeObserver: ResizeObserver;
   private readonly beach: THREE.Mesh;
+  private readonly shallows: THREE.Mesh;
   private readonly seaMaterial: THREE.MeshStandardMaterial;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
   private readonly rimLight: THREE.DirectionalLight;
   private topology: Topology | null = null;
   private lastBoardData: BoardData | null = null;
-  private singleAllLand = false;
+  private frameEdges: FrameEdgeSpec[] = [];
+  private frameJoints: FrameVertexSpec[] = [];
+  private frameCompassIndices: number[] = [];
   private tileXZ: [number, number][] = [];
   private vertexXZ: [number, number][] = [];
   private edgeXZ: { x: number; z: number; angle: number }[] = [];
   /** Unit vector pointing out to sea from each harbor slot. */
   private harborOut: [number, number][] = [];
+  private harborDockXZ: ([number, number] | null)[] = [];
   /** Tiles on either side of each edge. */
   private edgeTiles: number[][] = [];
   /** Per edge: unit direction towards open water (zero between two sea tiles). */
   private edgeSeaward: [number, number][] = [];
   /** Half extents (world units) of the area that must stay in view. */
-  private extent = { x: 5.2, z: 4.42 };
+  private extent = { x: 6.1, z: 5.45 };
   private readonly numberTextures = new Map<string, THREE.Texture>();
   private readonly harborTextures = new Map<number, THREE.Texture>();
   private readonly fishingTextures = new Map<number, THREE.Texture>();
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP);
+  private readonly seaPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02);
   private readonly pointerNdc = new THREE.Vector2();
   private readonly hitPoint = new THREE.Vector3();
   private renderQueued = false;
@@ -1106,6 +1471,7 @@ export class BoardRenderer {
   private bridgePieces = new Map<number, Piece>();
   private camelPieces = new Map<number, Piece>();
   private shipPieces = new Map<number, Piece>();
+  private pirateTile: number | null = null;
   private pirateFrom: [number, number] | null = null;
   private pirateTo: [number, number] | null = null;
   private pirateStart = 0;
@@ -1126,8 +1492,12 @@ export class BoardRenderer {
   /** Camera distance that frames the island; user zoom is kept relative to it. */
   private fitDistance = 0;
   private highlights: Highlights | null = null;
+  private workshopState: WorkshopInteractiveState | null = null;
+  private workshopPainting = false;
+  private lastWorkshopTile = -1;
   private hovered = -1;
   private hoveredTile = -1;
+  private hoveredHarbor = -1;
   private dragging = false;
   private pointerDown: { x: number; y: number; t: number } | null = null;
 
@@ -1175,17 +1545,35 @@ export class BoardRenderer {
     this.scene.add(rim);
     this.rimLight = rim;
 
-    const seaGeometry = new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2);
+    const seaGeometry = new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2);
     const seaMaterial = std(SEA, { roughness: 0.55, flatShading: false });
     this.seaMaterial = seaMaterial;
     const sea = new THREE.Mesh(seaGeometry, seaMaterial);
     sea.position.y = -0.14;
     sea.receiveShadow = true;
-    const beachMaterial = std(BEACH);
+    const beachMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.82,
+      metalness: 0.02,
+    });
     this.beach = new THREE.Mesh(new THREE.BufferGeometry(), beachMaterial);
     this.beach.position.y = 0;
     this.beach.receiveShadow = true;
-    this.scene.add(sea, this.beach, this.board, this.glbPiecesGroup);
+    const shallowsMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.28,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+    });
+    this.shallows = new THREE.Mesh(new THREE.BufferGeometry(), shallowsMaterial);
+    this.shallows.position.y = 0;
+    this.shallows.receiveShadow = false;
+    this.shallows.renderOrder = 1;
+    this.scene.add(sea, this.shallows, this.beach, this.board, this.glbPiecesGroup);
 
     this.glbStaticMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1302,6 +1690,16 @@ export class BoardRenderer {
       m.renderOrder = 10;
       this.scene.add(m);
     }
+    const workshopOverlayMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    this.workshopOverlays = this.instanced(tileMarkerGeometry, workshopOverlayMaterial, MAX_SPOTS, true);
+    this.workshopOverlays.castShadow = this.workshopOverlays.receiveShadow = false;
+    this.workshopOverlays.renderOrder = 11;
+    this.scene.add(this.workshopOverlays);
 
     const robberMaterial = std(0x2d2d33, { roughness: 0.5 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.3, 10).translate(0, 0.15, 0), robberMaterial);
@@ -1343,6 +1741,9 @@ export class BoardRenderer {
       seaGeometry,
       seaMaterial,
       beachMaterial,
+      shallowsMaterial,
+      workshopOverlayMaterial,
+      this.workshopOverlays,
       this.glbStaticMaterial,
       this.glbTintMaterial,
       this.glbTrackMaterial,
@@ -1513,7 +1914,39 @@ export class BoardRenderer {
     }
   }
 
-  /** Places the 3D dice tray in the wide-open foreground SE (or SW) ocean outside both the sand beach and harbors. */
+  /** Resets OrbitControls target & camera back to the canonical framing angle. */
+  resetView(): void {
+    this.controls.target.set(0, 0, 0);
+    this.camera.position.copy(CAMERA_DIR).multiplyScalar(this.fitDistance || 14);
+    this.controls.update();
+    this.wakeEco();
+    this.requestRender();
+  }
+
+  /** Enables or updates interactive 3D Map Workshop painting & conflict warning rings. */
+  setWorkshopState(state: WorkshopInteractiveState | null): void {
+    this.workshopState = state && state.enabled ? state : null;
+    if (!this.workshopState) {
+      this.workshopPainting = false;
+      this.lastWorkshopTile = -1;
+      this.hoveredHarbor = -1;
+      this.controls.enabled = true;
+      this.container.style.cursor = '';
+    }
+    this.updateWorkshopOverlays();
+    this.requestRender();
+  }
+
+  private frameOuterProjection(dx: number, dz: number): number {
+    let best = 0;
+    for (const jt of this.frameJoints) {
+      const proj = jt.x * dx + jt.z * dz;
+      if (proj > best) best = proj;
+    }
+    return best;
+  }
+
+  /** Places the 3D dice tray in the wide-open foreground SE (or SW) ocean outside both the sand beach, harbors, and moat frame. */
   private findClearDiceSeaSpot(): [number, number] {
     const dirs = [
       [0.82, 0.5724],
@@ -1525,7 +1958,7 @@ export class BoardRenderer {
       ...(this.lastBoardData?.deepShoals ?? []),
     ]);
 
-    let chosen: [number, number] = [4.35, 2.75];
+    let chosen: [number, number] = [5.1, 3.45];
     let bestScore = Infinity;
     for (const [dx, dz] of dirs) {
       let coastProj = 2.6;
@@ -1535,7 +1968,8 @@ export class BoardRenderer {
         const proj = tx * dx + tz * dz;
         if (proj > coastProj) coastProj = proj;
       }
-      const dist = coastProj + 2.28;
+      const frameProj = this.frameOuterProjection(dx, dz);
+      const dist = Math.max(coastProj + 2.62, frameProj > 0 ? frameProj + 1.38 : 0);
       if (dist < bestScore) {
         bestScore = dist;
         chosen = [dx * dist, dz * dist];
@@ -1544,7 +1978,7 @@ export class BoardRenderer {
     return chosen;
   }
 
-  /** Tosses sculpted 3D Ivory & Crimson pip dice (plus Citadels' Event Die) onto an open foreground sea pocket, landing on exact `(d1, d2)` faces. */
+  /** Tosses sculpted 3D Ivory & Crimson pip dice (plus Citadels' Event Die) onto the octagonal walnut & crimson-leather `Ritual_DiceTray`. */
   roll3DDice(d1: number, d2: number, opts?: { citadels?: boolean; barbarianEvent?: boolean }): void {
     if (!this.dieIvoryMesh || !this.dieCrimsonMesh) return;
     const f1 = Math.max(1, Math.min(6, d1 | 0));
@@ -1553,14 +1987,26 @@ export class BoardRenderer {
     const rand = prng(seed);
 
     const [anchorX, anchorZ] = this.findClearDiceSeaSpot();
+    this.diceAnchor = [anchorX, anchorZ];
+    const hasTray = Boolean(this.diceTrayGroup);
+    const spreadX = hasTray ? 0.27 : 0.34;
+    const eventZ = hasTray ? 0.26 : 0.54;
+    const mainZ = hasTray ? (opts?.citadels ? -0.15 : 0.0) : 0.0;
     const edgeSign = anchorX >= 0 ? 1 : -1;
+
+    if (this.diceTrayGroup) {
+      this.diceTrayGroup.position.set(anchorX, WATER - 0.005, anchorZ);
+      this.diceTrayGroup.scale.setScalar(1.32);
+      this.diceTrayGroup.visible = true;
+    }
+
     const specs: DiceAnimSpec[] = [
       {
         mesh: this.dieIvoryMesh,
         fromX: anchorX + edgeSign * 0.95,
         fromZ: anchorZ + 0.88,
-        toX: anchorX - 0.34 + (rand() - 0.5) * 0.05,
-        toZ: anchorZ + (rand() - 0.5) * 0.06,
+        toX: anchorX - spreadX + (rand() - 0.5) * 0.04,
+        toZ: anchorZ + mainZ + (rand() - 0.5) * 0.04,
         qRest: dieFaceUpQuat(f1, (rand() - 0.5) * 0.9),
         spinAxis1: new THREE.Vector3(1, 0.22, 0.15).normalize(),
         spinAxis2: new THREE.Vector3(0.18, 0.35, 1).normalize(),
@@ -1571,8 +2017,8 @@ export class BoardRenderer {
         mesh: this.dieCrimsonMesh,
         fromX: anchorX + edgeSign * 1.28,
         fromZ: anchorZ + 0.96,
-        toX: anchorX + 0.34 + (rand() - 0.5) * 0.05,
-        toZ: anchorZ + 0.05 + (rand() - 0.5) * 0.06,
+        toX: anchorX + spreadX + (rand() - 0.5) * 0.04,
+        toZ: anchorZ + mainZ + 0.03 + (rand() - 0.5) * 0.04,
         qRest: dieFaceUpQuat(f2, (rand() - 0.5) * 0.9),
         spinAxis1: new THREE.Vector3(-0.38, 1, 0.24).normalize(),
         spinAxis2: new THREE.Vector3(1, 0.12, -0.48).normalize(),
@@ -1588,8 +2034,8 @@ export class BoardRenderer {
         mesh: this.dieEventMesh,
         fromX: anchorX + edgeSign * 1.12,
         fromZ: anchorZ + 1.22,
-        toX: anchorX + (rand() - 0.5) * 0.05,
-        toZ: anchorZ + 0.54,
+        toX: anchorX + (rand() - 0.5) * 0.04,
+        toZ: anchorZ + eventZ,
         qRest: dieFaceUpQuat(ef, (rand() - 0.5) * 0.85),
         spinAxis1: new THREE.Vector3(0.7, -0.68, 0.22).normalize(),
         spinAxis2: new THREE.Vector3(0.24, 0.48, 1).normalize(),
@@ -1828,6 +2274,21 @@ export class BoardRenderer {
     });
     if (models.dice.ivory && models.dice.crimson) {
       this.diceGroup.clear();
+      this.diceTrayGroup = null;
+      if (models.tabletopRitual && (models.tabletopRitual.tray.static || models.tabletopRitual.tray.glow)) {
+        const trayGrp = new THREE.Group();
+        if (models.tabletopRitual.tray.static) {
+          const tMesh = new THREE.Mesh(models.tabletopRitual.tray.static, this.glbStaticMaterial);
+          tMesh.castShadow = tMesh.receiveShadow = true;
+          trayGrp.add(tMesh);
+        }
+        if (models.tabletopRitual.tray.glow) {
+          const tGlow = new THREE.Mesh(models.tabletopRitual.tray.glow, this.glbGlowMaterial);
+          trayGrp.add(tGlow);
+        }
+        this.diceGroup.add(trayGrp);
+        this.diceTrayGroup = trayGrp;
+      }
       this.dieIvoryMesh = new THREE.Mesh(models.dice.ivory, this.diceMaterial);
       this.dieCrimsonMesh = new THREE.Mesh(models.dice.crimson, this.diceMaterial);
       this.dieIvoryMesh.castShadow = this.dieIvoryMesh.receiveShadow = true;
@@ -1838,6 +2299,24 @@ export class BoardRenderer {
         this.dieEventMesh.castShadow = this.dieEventMesh.receiveShadow = true;
         this.dieEventMesh.visible = false;
         this.diceGroup.add(this.dieEventMesh);
+      }
+    }
+
+    if (models.tabletopRitual && (models.tabletopRitual.buoy.static || models.tabletopRitual.buoy.glow)) {
+      if (models.tabletopRitual.buoy.static) {
+        this.glbRaidBuoysStatic = this.instanced(models.tabletopRitual.buoy.static, this.glbStaticMaterial, 12);
+        this.glbPiecesGroup.add(this.glbRaidBuoysStatic);
+        this.sceneDisposables.push(this.glbRaidBuoysStatic);
+      }
+      if (models.tabletopRitual.buoy.glow) {
+        this.raidBuoyFireMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          vertexColors: true,
+        });
+        this.glbRaidBuoysGlow = this.instanced(models.tabletopRitual.buoy.glow, this.raidBuoyFireMat, 12, true);
+        this.glbRaidBuoysGlow.castShadow = false;
+        this.glbPiecesGroup.add(this.glbRaidBuoysGlow);
+        this.sceneDisposables.push(this.raidBuoyFireMat, this.glbRaidBuoysGlow);
       }
     }
 
@@ -1965,7 +2444,7 @@ export class BoardRenderer {
     this.fogObj.far = Math.max(cfg.fogMinFar, dist * cfg.fogFarFactor);
   }
 
-  /** Island geometry: spot positions, beach, framing and shadow bounds. */
+  /** Island geometry: spot positions, moat frame boundary, framing and shadow bounds. */
   private setTopology(topology: Topology) {
     this.topology = topology;
     this.tileXZ = [];
@@ -1985,48 +2464,38 @@ export class BoardRenderer {
         if (corners.includes(topology.edgeVertices[2 * e]) && corners.includes(topology.edgeVertices[2 * e + 1])) this.edgeTiles[e].push(t);
       }
     }
+    const moat = computeMoatFrameBoundary(topology);
+    this.frameEdges = moat.edges;
+    this.frameJoints = moat.joints;
+    this.frameCompassIndices = moat.compassIndices;
     const maxX = Math.max(...this.tileXZ.map(([x]) => Math.abs(x)));
     const maxZ = Math.max(...this.tileXZ.map(([, z]) => Math.abs(z)));
-    this.extent = { x: maxX + MARGIN_X, z: maxZ + MARGIN_Z };
-    const r = Math.max(maxX, maxZ) + 3.5;
+    this.extent = {
+      x: Math.max(maxX + MARGIN_X, moat.maxAbsX + 0.34),
+      z: Math.max(maxZ + MARGIN_Z, moat.maxAbsZ + 0.34),
+    };
+    const r = Math.max(maxX, maxZ, moat.maxAbsX, moat.maxAbsZ) + 2.2;
     Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r });
     this.sun.shadow.camera.updateProjectionMatrix();
     this.resize();
   }
 
   /**
-   * Land-dependent geometry: one beach per single convex all-land island, or
-   * per-tile hex banks whenever seafaring, multi-island, or custom coastlines
-   * are present so concave bays and straits never get bridged by convex sand.
+   * Builds true concave-bay-hugging golden sand beaches & turquoise coral-reef
+   * shallows directly from Land-Sea boundary loops, plus seaward edge normals.
    */
-  private setLand(terrain: number[], islands: number[]) {
+  private setLand(terrain: number[], _islands: number[]) {
     const isWater = (t: number | undefined) => t === undefined || terrain[t] === SEA_TERRAIN || terrain[t] === FOG_TERRAIN;
-    const seafaring = terrain.some((t) => t === SEA_TERRAIN || t === FOG_TERRAIN);
-    const islandIds = [...new Set(islands.filter((i) => i > 0))];
-    const singleAllLand = !seafaring && islandIds.length === 1 && islands.length >= 3 && islands.every((id) => id === islandIds[0]);
-    this.singleAllLand = singleAllLand;
-    const banks: THREE.BufferGeometry[] = [];
-    if (!singleAllLand) {
-      const hexRing = (cx: number, cz: number, r: number): [number, number][] =>
-        Array.from({ length: 6 }, (_, k) => {
-          const a = -Math.PI / 2 + (k * Math.PI) / 3;
-          return [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
-        });
-      terrain.forEach((t, i) => {
-        if (!isWater(i) && t >= 0) {
-          const [cx, cz] = this.tileXZ[i];
-          banks.push(bankGeometry(hexRing(cx, cz, 1.12), hexRing(cx, cz, 1.36), 0.24));
-        }
-      });
-    } else {
-      const hull = convexHull(this.tileXZ.filter((_, t) => islands[t] === islandIds[0]));
-      if (hull.length >= 3) {
-        banks.push(bankGeometry(offsetPolygon(hull, BEACH_TOP), offsetPolygon(hull, BEACH_FOOT), 0.24));
-      }
-    }
     this.beach.geometry.dispose();
-    this.beach.geometry = banks.length > 1 ? mergeGeometries(banks)! : (banks[0] ?? new THREE.BufferGeometry());
-    if (banks.length > 1) banks.forEach((b) => b.dispose());
+    this.shallows.geometry.dispose();
+    if (this.topology) {
+      const coastal = buildCoastalShorelineGeometries(this.topology, this.vertexXZ, terrain);
+      this.beach.geometry = coastal.beach;
+      this.shallows.geometry = coastal.shallows;
+    } else {
+      this.beach.geometry = new THREE.BufferGeometry();
+      this.shallows.geometry = new THREE.BufferGeometry();
+    }
 
     // Away from the land tile of an edge, towards the water.
     const outward = (e: number): [number, number] => {
@@ -2062,11 +2531,15 @@ export class BoardRenderer {
     this.metropolisPieces = [];
     for (const sp of this.seatEmblemSprites) sp.visible = false;
     this.robberFrom = null;
+    this.pirateTile = null;
     this.pirateFrom = this.pirateTo = null;
+    this.barbarianPosValue = null;
     this.barbarianFrom = this.barbarianTo = null;
     this.barbarianWarning = false;
     this.barbarianPulseStart = -1e9;
     this.barbarianShip.visible = false;
+    if (this.glbRaidBuoysStatic) this.commit(this.glbRaidBuoysStatic, 0);
+    if (this.glbRaidBuoysGlow) this.commit(this.glbRaidBuoysGlow, 0);
     this.activeResourceBursts = [];
     this.activeDiceSpecs = [];
     this.diceGroup.visible = false;
@@ -2110,12 +2583,17 @@ export class BoardRenderer {
     this.pastureSheepSpots = [];
     this.mountainCarts = null;
     this.mountainCartSpots = [];
+    this.seaBuoys = null;
+    this.seaBuoySpots = [];
+    this.compassNeedles = null;
+    this.compassNeedleSpots = [];
     this.bannerGroups = [];
     this.harborSkiffs = null;
     this.harborSkiffSpots = [];
     this.shoalFishGold = null;
     this.shoalFishSilver = null;
     this.shoalFishSpots = [];
+    this.harborDockXZ = [];
 
     const spiceSet = spiceIslands?.length ? new Set(spiceIslands) : undefined;
     const land = [...terrain.keys()].filter((i) => terrain[i] !== SEA_TERRAIN && terrain[i] !== FOG_TERRAIN);
@@ -2150,7 +2628,7 @@ export class BoardRenderer {
     if (this.tileModels) {
       for (const [codeStr, tileEntry] of Object.entries(this.tileModels.tiles)) {
         const code = Number(codeStr);
-        if (code === FOG_TERRAIN || !tileEntry?.static) continue;
+        if (code === FOG_TERRAIN || code === SEA_TERRAIN || !tileEntry?.static) continue;
         const matching = land.filter((t) => terrain[t] === code);
         if (!matching.length) continue;
 
@@ -2259,13 +2737,56 @@ export class BoardRenderer {
     }
 
     if (sea.length) {
-      const ringMaterial = new THREE.MeshBasicMaterial({ color: TERRAIN_COLORS[SEA_TERRAIN], transparent: true, opacity: 0.55, depthWrite: false });
-      const rings = this.instanced(seaRingGeometry, ringMaterial, sea.length);
-      rings.castShadow = rings.receiveShadow = false;
-      sea.forEach((t, i) => rings.setMatrixAt(i, m.makeTranslation(this.tileXZ[t][0], -0.12, this.tileXZ[t][1])));
-      this.commit(rings, sea.length);
-      this.board.add(rings);
-      this.disposables.push(ringMaterial, rings);
+      const seaModel = this.tileModels?.tiles[SEA_TERRAIN];
+      if (seaModel?.static) {
+        const seaBatch = this.createLayeredBatch(seaModel, sea.length, this.board, this.disposables);
+        const blockedSea = new Set([...(pirateLairs ?? []), ...(deepShoals ?? [])]);
+        const openSea = sea.filter((t) => !blockedSea.has(t));
+        const hasBuoy = Boolean(seaModel.buoyStatic || seaModel.buoyGlow || seaModel.buoyCoolGlow);
+        if (hasBuoy && openSea.length) {
+          this.seaBuoys = this.createLayeredBatch(
+            {
+              static: seaModel.buoyStatic,
+              glow: seaModel.buoyGlow,
+              coolglow: seaModel.buoyCoolGlow,
+            },
+            openSea.length,
+            this.board,
+            this.disposables,
+          );
+        }
+        const seaBaseY = -0.130;
+        const buoyPivot = seaModel.buoyPivot ?? [0, 0.068, 0];
+        s.set(1, 1, 1);
+        sea.forEach((t, i) => {
+          const [cx, cz] = this.tileXZ[t];
+          const rand = prng(t * 5381 + 61);
+          const step = Math.floor(rand() * 6);
+          const yaw = (step * Math.PI) / 3;
+          q.setFromAxisAngle(up, yaw);
+          this.setBatchAt(seaBatch, i, m.compose(p.set(cx, seaBaseY, cz), q, s), color);
+          if (this.seaBuoys && !blockedSea.has(t)) {
+            vTmp.set(buoyPivot[0], buoyPivot[1], buoyPivot[2]).applyQuaternion(q);
+            this.seaBuoySpots.push({
+              tile: t,
+              x: cx + vTmp.x,
+              y: seaBaseY + vTmp.y,
+              z: cz + vTmp.z,
+              yaw,
+              phase: rand() * Math.PI * 2,
+            });
+          }
+        });
+        this.commitBatch(seaBatch, sea.length);
+      } else {
+        const ringMaterial = new THREE.MeshBasicMaterial({ color: TERRAIN_COLORS[SEA_TERRAIN], transparent: true, opacity: 0.55, depthWrite: false });
+        const rings = this.instanced(seaRingGeometry, ringMaterial, sea.length);
+        rings.castShadow = rings.receiveShadow = false;
+        sea.forEach((t, i) => rings.setMatrixAt(i, m.makeTranslation(this.tileXZ[t][0], -0.12, this.tileXZ[t][1])));
+        this.commit(rings, sea.length);
+        this.board.add(rings);
+        this.disposables.push(ringMaterial, rings);
+      }
     }
     if (fog.length) {
       const fogModel = this.tileModels?.tiles[FOG_TERRAIN];
@@ -2381,6 +2902,7 @@ export class BoardRenderer {
       }
     }
 
+    this.addBoardFrame();
     this.addDecorations(terrain, spiceSet);
     if (riverEdges?.length) this.addGoldenRiver(riverEdges, terrain);
     this.addTokens(numbers, terrain);
@@ -2390,6 +2912,7 @@ export class BoardRenderer {
     if (deepShoals?.length) this.addDeepShoals(deepShoals);
     if (spiceIslands?.length) this.addSpiceIslands(spiceIslands);
     this.buildShoalFishBatches();
+    this.updateWorkshopOverlays();
     this.wakeEco();
     this.requestRender();
   }
@@ -2471,9 +2994,11 @@ export class BoardRenderer {
     this.camelPieces = nextCamels;
 
     if (pirate === undefined || pirate === null) {
+      this.pirateTile = null;
       this.pirate.visible = false;
       this.pirateFrom = this.pirateTo = null;
     } else {
+      this.pirateTile = pirate;
       const [px, pz] = this.tileXZ[pirate] ?? [0, 0];
       const to: [number, number] = [px, pz];
       const moved = this.pirateTo !== null && (to[0] !== this.pirateTo[0] || to[1] !== this.pirateTo[1]);
@@ -2489,11 +3014,14 @@ export class BoardRenderer {
     }
 
     if (barbarianPos === undefined || barbarianPos === null) {
+      this.barbarianPosValue = null;
       this.barbarianShip.visible = false;
       this.barbarianFrom = this.barbarianTo = null;
       this.barbarianWarning = false;
     } else {
       const steps = barbarianSteps && barbarianSteps > 1 ? barbarianSteps : 7;
+      this.barbarianPosValue = barbarianPos;
+      this.barbarianStepsValue = steps;
       const wp = this.barbarianWaypoint(barbarianPos, steps);
       const to: [number, number] = [wp.x, wp.z];
       const warning = barbarianPos >= steps - 2;
@@ -2596,10 +3124,13 @@ export class BoardRenderer {
     this.container.removeEventListener('pointerup', this.onPointerUp);
     this.container.removeEventListener('pointerleave', this.onPointerLeave);
     this.onPick = undefined;
+    this.onPickHarbor = undefined;
+    this.onWorkshopPaintTile = undefined;
     this.onHoverTile = undefined;
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.beach.geometry.dispose();
+    this.shallows.geometry.dispose();
     for (const d of this.disposables) d.dispose();
     for (const d of this.sceneDisposables) d.dispose();
     for (const mat of this.seatEmblemMaterials.values()) {
@@ -2657,7 +3188,73 @@ export class BoardRenderer {
     return best;
   }
 
+  private harborAt(ev: PointerEvent): number {
+    if (!this.harborDockXZ.length) return -1;
+    const rect = this.container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return -1;
+    const px = ev.clientX - rect.left;
+    const py = ev.clientY - rect.top;
+
+    this.pointerNdc.set((px / rect.width) * 2 - 1, -(py / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const seaHit = this.raycaster.ray.intersectPlane(this.seaPlane, new THREE.Vector3());
+
+    let bestSlot = -1;
+    let bestScore = 1;
+    const vProj = new THREE.Vector3();
+    const sculpted = Boolean(this.tileModels?.harbor?.static);
+
+    for (let slot = 0; slot < this.harborDockXZ.length; slot++) {
+      const dock = this.harborDockXZ[slot];
+      if (!dock) continue;
+      const [dx, dz] = dock;
+      const [ox, oz] = this.harborOut[slot] ?? [0, 0];
+
+      if (seaHit) {
+        const wDist = Math.hypot(seaHit.x - dx, seaHit.z - dz) / 0.56;
+        if (wDist < bestScore) {
+          bestScore = wDist;
+          bestSlot = slot;
+        }
+      }
+
+      const anchors: [number, number, number][] = sculpted
+        ? [
+            [dx, 0.24, dz],
+            [dx + ox * 0.14, 1.12, dz + oz * 0.14],
+          ]
+        : [
+            [dx, 0.05, dz],
+            [dx, 0.48, dz],
+          ];
+      for (const [ax, ay, az] of anchors) {
+        vProj.set(ax, ay, az).project(this.camera);
+        const sx = ((vProj.x + 1) * 0.5) * rect.width;
+        const sy = ((1 - vProj.y) * 0.5) * rect.height;
+        const sDist = Math.hypot(px - sx, py - sy) / 28;
+        if (sDist < bestScore) {
+          bestScore = sDist;
+          bestSlot = slot;
+        }
+      }
+    }
+    return bestSlot;
+  }
+
   private onPointerMove = (ev: PointerEvent) => {
+    if (this.workshopPainting && this.workshopState?.enabled) {
+      const hit = this.intersectBoard(ev);
+      const tile = this.tileAt(hit);
+      if (tile >= 0 && tile !== this.lastWorkshopTile) {
+        this.lastWorkshopTile = tile;
+        this.hoveredTile = tile;
+        this.onWorkshopPaintTile?.(tile, true);
+        this.updateWorkshopOverlays();
+        this.requestRender();
+      }
+      return;
+    }
+
     if (ev.pointerType === 'touch') return;
     if (this.pointerDown && !this.dragging && Math.hypot(ev.clientX - this.pointerDown.x, ev.clientY - this.pointerDown.y) > 6) {
       this.dragging = true;
@@ -2666,9 +3263,34 @@ export class BoardRenderer {
       if (this.hoveredTile !== -1) {
         this.hoveredTile = -1;
         this.onHoverTile?.(null);
+        if (this.workshopState?.enabled) {
+          this.updateWorkshopOverlays();
+          this.requestRender();
+        }
       }
       return;
     }
+
+    const ws = this.workshopState;
+    if (ws?.enabled) {
+      const hSlot = this.onPickHarbor ? this.harborAt(ev) : -1;
+      const hit = hSlot < 0 ? this.intersectBoard(ev) : null;
+      const tile = hSlot < 0 ? this.tileAt(hit) : -1;
+      const prevTile = this.hoveredTile;
+      this.hoveredHarbor = hSlot;
+      this.hoveredTile = tile;
+      this.container.style.cursor = hSlot >= 0 || tile >= 0 ? 'pointer' : '';
+      if (this.onHoverTile) {
+        if (tile >= 0) this.onHoverTile({ tile, clientX: ev.clientX, clientY: ev.clientY });
+        else if (prevTile !== -1) this.onHoverTile(null);
+      }
+      if (tile !== prevTile) {
+        this.updateWorkshopOverlays();
+        this.requestRender();
+      }
+      return;
+    }
+
     const hit = this.highlights || this.onHoverTile ? this.intersectBoard(ev) : null;
     if (this.onHoverTile) {
       const tile = this.tileAt(hit);
@@ -2694,13 +3316,45 @@ export class BoardRenderer {
     this.pointerDown = { x: ev.clientX, y: ev.clientY, t: performance.now() };
     this.dragging = false;
     this.wakeEco(6000);
+
+    if (this.workshopState?.enabled && ev.button === 0 && !ev.shiftKey && !ev.altKey) {
+      const hSlot = this.onPickHarbor ? this.harborAt(ev) : -1;
+      if (hSlot < 0 && this.workshopState.paintDrag) {
+        const tile = this.tileAt(this.intersectBoard(ev));
+        if (tile >= 0) {
+          this.workshopPainting = true;
+          this.lastWorkshopTile = tile;
+          this.controls.enabled = false;
+          this.onWorkshopPaintTile?.(tile, false);
+        }
+      }
+    }
+
     this.requestRender();
   };
 
   private onPointerUp = (ev: PointerEvent) => {
     const down = this.pointerDown;
     this.pointerDown = null;
+    const wasWorkshopPainting = this.workshopPainting;
+    this.workshopPainting = false;
+    this.lastWorkshopTile = -1;
+    if (!this.controls.enabled) this.controls.enabled = true;
     this.dragging = false;
+
+    if (this.workshopState?.enabled) {
+      if (!down || wasWorkshopPainting) return;
+      if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 600) return;
+      const hSlot = this.onPickHarbor ? this.harborAt(ev) : -1;
+      if (hSlot >= 0) {
+        this.onPickHarbor?.(hSlot);
+        return;
+      }
+      const tile = this.tileAt(this.intersectBoard(ev));
+      if (tile >= 0) this.onWorkshopPaintTile?.(tile, false);
+      return;
+    }
+
     if (!down || !this.highlights) return;
     // A drag rotates the camera; only short, still presses count as clicks.
     if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 8 || performance.now() - down.t > 600) return;
@@ -2710,11 +3364,18 @@ export class BoardRenderer {
 
   private onPointerLeave = () => {
     this.dragging = false;
+    this.workshopPainting = false;
+    this.lastWorkshopTile = -1;
+    this.hoveredHarbor = -1;
+    if (!this.controls.enabled) this.controls.enabled = true;
     if (this.hoveredTile !== -1) {
       this.hoveredTile = -1;
       this.onHoverTile?.(null);
+      if (this.workshopState?.enabled) {
+        this.updateWorkshopOverlays();
+      }
     }
-    if (this.hovered !== -1) {
+    if (this.hovered !== -1 || this.workshopState?.enabled) {
       this.hovered = -1;
       this.container.style.cursor = '';
       this.updateMarkers();
@@ -2839,6 +3500,35 @@ export class BoardRenderer {
         this.harborSkiffs!.setMatrixAt(idx, m.compose(p.set(sk.x, sk.y + bob, sk.z), qSub, s));
       });
       this.commit(this.harborSkiffs, this.harborSkiffSpots.length);
+    }
+
+    // Board frame corner compass needles gently oscillating in the sea breeze
+    if (this.compassNeedles && this.compassNeedleSpots.length) {
+      s.set(1, 1, 1);
+      this.compassNeedleSpots.forEach((cn, idx) => {
+        const nYaw = ecoActive
+          ? Math.sin(now * 0.0022 + cn.phase) * 0.14 + Math.sin(now * 0.0053 + cn.phase * 1.7) * 0.045
+          : 0;
+        qSub.setFromAxisAngle(up, nYaw);
+        this.setBatchAt(this.compassNeedles, idx, m.compose(p.set(cn.x, cn.y, cn.z), qSub, s), color);
+      });
+      this.commitBatch(this.compassNeedles, this.compassNeedleSpots.length);
+    }
+
+    // Open-ocean `Tile_Sea__buoy_*` channel bell buoys swaying on waves (yielding when Pirate Ship occupies tile)
+    if (this.seaBuoys && this.seaBuoySpots.length) {
+      s.set(1, 1, 1);
+      let nBuoy = 0;
+      for (const sb of this.seaBuoySpots) {
+        if (this.pirateTile !== null && sb.tile === this.pirateTile) continue;
+        const bob = ecoActive ? Math.sin(now * 0.0023 + sb.phase) * 0.012 : 0;
+        const roll = ecoActive ? Math.sin(now * 0.0019 + sb.phase * 1.2) * 0.075 : 0;
+        const pitch = ecoActive ? Math.cos(now * 0.0021 + sb.phase * 0.85) * 0.065 : 0;
+        euler.set(roll, sb.yaw, pitch);
+        qSub.setFromEuler(euler);
+        this.setBatchAt(this.seaBuoys, nBuoy++, m.compose(p.set(sb.x, sb.y + bob, sb.z), qSub, s), color);
+      }
+      this.commitBatch(this.seaBuoys, nBuoy);
     }
 
     // Fishermen & Explorers shoals: 1 regal gold fish + 2 silver-cobalt fish leaping along parabolic arcs
@@ -3205,6 +3895,63 @@ export class BoardRenderer {
       }
     }
 
+    // Citadels mode: 7 `Ritual_RaidBuoy` beacon buoys lining the barbarian approach channel
+    if (this.glbRaidBuoysStatic) {
+      if (this.barbarianPosValue !== null) {
+        const steps = this.barbarianStepsValue;
+        const bPos = this.barbarianPosValue;
+        const elapsedWarn = now - this.barbarianPulseStart;
+        const siegeWave = this.barbarianWarning
+          ? 0.5 + 0.5 * Math.sin((Math.max(0, elapsedWarn) / BARBARIAN_PULSE_MS) * Math.PI * 6)
+          : 0;
+        if (this.barbarianWarning && elapsedWarn >= 0 && elapsedWarn < BARBARIAN_PULSE_MS) {
+          animating = true;
+        }
+        const flicker = ecoActive ? 1 + 0.09 * Math.sin(now * 0.012) : 1;
+        let nStatic = 0;
+        let nGlow = 0;
+        s.set(1, 1, 1);
+
+        for (let i = 0; i < steps; i++) {
+          const wp = this.barbarianWaypoint(i, steps);
+          // Place beacon buoy 0.52m starboard of the flagship keel line for 0-clipping sea-lane framing
+          const latX = Math.sin(wp.yaw) * 0.52;
+          const latZ = Math.cos(wp.yaw) * 0.52;
+          const bx = wp.x + latX;
+          const bz = wp.z + latZ;
+          const ph = i * 1.19 + 0.5;
+          const bob = ecoActive ? Math.sin(now * 0.0023 + ph) * 0.013 : 0;
+          const roll = ecoActive ? Math.sin(now * 0.002 + ph * 1.2) * 0.068 : 0;
+          const pitch = ecoActive ? Math.cos(now * 0.0018 + ph * 0.9) * 0.052 : 0;
+          euler.set(roll, wp.yaw, pitch);
+          qSub.setFromEuler(euler);
+          m.compose(p.set(bx, WATER + bob, bz), qSub, s);
+          this.glbRaidBuoysStatic.setMatrixAt(nStatic++, m);
+
+          if (this.glbRaidBuoysGlow) {
+            const isSiegeSlot = i === steps - 1;
+            const isLit = i < bPos || (isSiegeSlot && this.barbarianWarning);
+            if (isLit) {
+              this.glbRaidBuoysGlow.setMatrixAt(nGlow, m);
+              if (isSiegeSlot && this.barbarianWarning) {
+                const boost = 0.85 + 0.55 * siegeWave;
+                this.glbRaidBuoysGlow.setColorAt(nGlow, color.setRGB(boost, boost * 0.52, boost * 0.32));
+              } else {
+                const warm = 0.96 * flicker;
+                this.glbRaidBuoysGlow.setColorAt(nGlow, color.setRGB(warm, warm * 0.92, warm * 0.82));
+              }
+              nGlow++;
+            }
+          }
+        }
+        this.commit(this.glbRaidBuoysStatic, nStatic);
+        if (this.glbRaidBuoysGlow) this.commit(this.glbRaidBuoysGlow, nGlow);
+      } else {
+        if (this.glbRaidBuoysStatic.count > 0) this.commit(this.glbRaidBuoysStatic, 0);
+        if (this.glbRaidBuoysGlow && this.glbRaidBuoysGlow.count > 0) this.commit(this.glbRaidBuoysGlow, 0);
+      }
+    }
+
     const metroByVertex = new Map<number, number>();
     for (const metro of this.metropolisPieces) metroByVertex.set(metro.vertex, metro.track);
 
@@ -3462,8 +4209,19 @@ export class BoardRenderer {
         this.activeDiceSpecs = [];
       } else {
         animating = true;
-        const dieScaleBase = 1.48;
-        const yFloor = WATER + 0.02;
+        const trayScale = 1.32;
+        const dieScaleBase = this.diceTrayGroup ? 1.34 : 1.48;
+        const trayY = WATER - 0.005;
+        const yFloor = this.diceTrayGroup ? trayY + 0.032 * trayScale : WATER + 0.02;
+        if (this.diceTrayGroup) {
+          const trayFade =
+            elapsedAll > DICE_ROLL_MS + DICE_HOLD_MS
+              ? Math.max(0.001, 1 - smooth01(Math.min(1, (elapsedAll - DICE_ROLL_MS - DICE_HOLD_MS) / DICE_FADE_MS)))
+              : Math.min(1, 0.92 + 0.08 * smooth01(elapsedAll / 120));
+          const trayBob = ecoActive ? Math.sin(now * 0.0021) * 0.005 : 0;
+          this.diceTrayGroup.position.set(this.diceAnchor[0], trayY + trayBob, this.diceAnchor[1]);
+          this.diceTrayGroup.scale.setScalar(trayScale * trayFade);
+        }
         const qA = new THREE.Quaternion();
         const qB = new THREE.Quaternion();
         const qC = new THREE.Quaternion();
@@ -3583,6 +4341,159 @@ export class BoardRenderer {
     this.robber.scale.set(1, ecoActive ? 1 + Math.sin(now * 0.0031) * 0.018 : 1, 1);
     if (t < 1) animating = true;
     return animating;
+  }
+
+  private updateWorkshopOverlays() {
+    const ws = this.workshopState;
+    if (!ws || !ws.enabled || !this.tileXZ.length) {
+      if (this.workshopOverlays.count > 0) this.commit(this.workshopOverlays, 0);
+      return;
+    }
+
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3(1, 1, 1);
+    const p = new THREE.Vector3();
+    const color = new THREE.Color();
+    let count = 0;
+
+    const conflicts = ws.conflictTiles;
+    const selected = ws.selectedTile ?? null;
+    const hovered = this.hoveredTile;
+    const drawn = new Set<number>();
+
+    const emitRing = (tile: number, hexColor: number, scale: number, yOff: number) => {
+      if (tile < 0 || tile >= this.tileXZ.length || count >= MAX_SPOTS || drawn.has(tile)) return;
+      drawn.add(tile);
+      const [tx, tz] = this.tileXZ[tile];
+      const terrainCode = this.lastBoardData?.terrain[tile];
+      const baseTop =
+        terrainCode === SEA_TERRAIN || terrainCode === FOG_TERRAIN ? WATER + 0.025 : TOP + yOff;
+      s.set(scale, 1, scale);
+      this.workshopOverlays.setMatrixAt(count, m.compose(p.set(tx, baseTop, tz), q, s));
+      this.workshopOverlays.setColorAt(count, color.setHex(hexColor));
+      count++;
+    };
+
+    if (selected !== null && selected >= 0) {
+      emitRing(selected, ACCENT, 1.06, 0.032);
+    }
+    if (conflicts) {
+      for (const t of conflicts) {
+        emitRing(t, 0xff3b3b, 1.04, 0.028);
+      }
+    }
+    if (hovered >= 0 && !drawn.has(hovered)) {
+      emitRing(hovered, 0x67e8f9, 1.02, 0.024);
+    }
+    if (this.hoveredHarbor >= 0 && count < MAX_SPOTS) {
+      const dock = this.harborDockXZ[this.hoveredHarbor];
+      if (dock) {
+        s.set(0.56, 1, 0.56);
+        this.workshopOverlays.setMatrixAt(count, m.compose(p.set(dock[0], WATER + 0.032, dock[1]), q, s));
+        this.workshopOverlays.setColorAt(count, color.setHex(0x67e8f9));
+        count++;
+      }
+    }
+
+    this.commit(this.workshopOverlays, count);
+  }
+
+  /** Assembles `Prop_BoardFrame` (`Frame_Straight`, `Frame_Joint`, `Frame_Compass`, `Frame_CompassNeedle`) around the 1-hex moat perimeter. */
+  private addBoardFrame() {
+    const frameModel = this.tileModels?.boardFrame;
+    if (!frameModel || !this.frameEdges.length) return;
+
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3(1, 1, 1);
+    const p = new THREE.Vector3();
+    const vTmp = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color();
+
+    const straightBbox = frameModel.straight.static?.boundingBox ?? null;
+    const minY = straightBbox ? straightBbox.min.y : -0.04;
+    const frameY = minY >= -0.005 ? -0.085 - minY : WATER;
+
+    if (frameModel.straight.static || frameModel.straight.glow || frameModel.straight.veil) {
+      const straightBatch = this.createLayeredBatch(
+        frameModel.straight,
+        this.frameEdges.length,
+        this.board,
+        this.disposables,
+      );
+      this.frameEdges.forEach((fe, idx) => {
+        q.setFromAxisAngle(up, fe.yaw);
+        this.setBatchAt(straightBatch, idx, m.compose(p.set(fe.mx, frameY, fe.mz), q, s), color);
+      });
+      this.commitBatch(straightBatch, this.frameEdges.length);
+    }
+
+    const compassSet = new Set(this.frameCompassIndices);
+    const compassBbox = frameModel.compass.static?.boundingBox ?? null;
+    const jointBbox = frameModel.joint.static?.boundingBox ?? null;
+    // Keep `Frame_Joint` under `Frame_Compass` only when compass is a top-mounted bezel rather than a full corner block
+    const keepJointUnderCompass =
+      !frameModel.compass.static ||
+      Boolean(compassBbox && jointBbox && compassBbox.min.y > jointBbox.min.y + (jointBbox.max.y - jointBbox.min.y) * 0.55);
+
+    if (frameModel.joint.static || frameModel.joint.glow || frameModel.joint.coolglow) {
+      const jointVertices = keepJointUnderCompass
+        ? this.frameJoints
+        : this.frameJoints.filter((_, idx) => !compassSet.has(idx));
+      if (jointVertices.length) {
+        const jointBatch = this.createLayeredBatch(
+          frameModel.joint,
+          jointVertices.length,
+          this.board,
+          this.disposables,
+        );
+        jointVertices.forEach((jv, idx) => {
+          q.setFromAxisAngle(up, jv.yaw);
+          this.setBatchAt(jointBatch, idx, m.compose(p.set(jv.x, frameY, jv.z), q, s), color);
+        });
+        this.commitBatch(jointBatch, jointVertices.length);
+      }
+    }
+
+    if ((frameModel.compass.static || frameModel.compass.glow) && this.frameCompassIndices.length) {
+      const compassBatch = this.createLayeredBatch(
+        frameModel.compass,
+        this.frameCompassIndices.length,
+        this.board,
+        this.disposables,
+      );
+      const hasNeedle = Boolean(frameModel.needle.static || frameModel.needle.glow);
+      if (hasNeedle) {
+        this.compassNeedles = this.createLayeredBatch(
+          frameModel.needle,
+          this.frameCompassIndices.length,
+          this.board,
+          this.disposables,
+        );
+      }
+
+      this.frameCompassIndices.forEach((vIdx, idx) => {
+        const cv = this.frameJoints[vIdx];
+        if (!cv) return;
+        q.identity();
+        this.setBatchAt(compassBatch, idx, m.compose(p.set(cv.x, frameY, cv.z), q, s), color);
+
+        if (this.compassNeedles) {
+          vTmp.set(frameModel.needleOffset[0], frameModel.needleOffset[1], frameModel.needleOffset[2]);
+          const nx = cv.x + vTmp.x;
+          const ny = frameY + vTmp.y;
+          const nz = cv.z + vTmp.z;
+          this.compassNeedleSpots.push({ x: nx, y: ny, z: nz, phase: idx * 1.65 + 0.4 });
+          this.setBatchAt(this.compassNeedles, idx, m.compose(p.set(nx, ny, nz), q, s), color);
+        }
+      });
+      this.commitBatch(compassBatch, this.frameCompassIndices.length);
+      if (this.compassNeedles) {
+        this.commitBatch(this.compassNeedles, this.compassNeedleSpots.length);
+      }
+    }
   }
 
   private updateMarkers() {
@@ -3809,6 +4720,73 @@ export class BoardRenderer {
   }
 
   private addTokens(numbers: number[], terrain: number[]) {
+    const tokenModels = this.tileModels?.numberTokens;
+    const hasSculptedTokens = Boolean(tokenModels?.std.static || tokenModels?.high.static);
+
+    if (hasSculptedTokens && tokenModels) {
+      const stdSpots: [number, number][] = [];
+      const highSpots: [number, number][] = [];
+      numbers.forEach((n, i) => {
+        if (n === 0) return;
+        const [x, z] = this.tileXZ[i];
+        if (n === 6 || n === 8) highSpots.push([x, z]);
+        else stdSpots.push([x, z]);
+      });
+
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const s = new THREE.Vector3(1, 1, 1);
+      const p = new THREE.Vector3();
+      const color = new THREE.Color();
+
+      if (stdSpots.length && (tokenModels.std.static || tokenModels.std.glow)) {
+        const stdBatch = this.createLayeredBatch(
+          tokenModels.std,
+          stdSpots.length,
+          this.board,
+          this.disposables,
+        );
+        stdSpots.forEach(([x, z], idx) => {
+          this.setBatchAt(stdBatch, idx, m.compose(p.set(x, TOP, z), q, s), color);
+        });
+        this.commitBatch(stdBatch, stdSpots.length);
+      }
+
+      if (highSpots.length && (tokenModels.high.static || tokenModels.high.glow)) {
+        const highBatch = this.createLayeredBatch(
+          tokenModels.high,
+          highSpots.length,
+          this.board,
+          this.disposables,
+        );
+        highSpots.forEach(([x, z], idx) => {
+          this.setBatchAt(highBatch, idx, m.compose(p.set(x, TOP, z), q, s), color);
+        });
+        this.commitBatch(highBatch, highSpots.length);
+      }
+
+      numbers.forEach((n, i) => {
+        if (n === 0) return;
+        const [x, z] = this.tileXZ[i];
+        const tCode = this._colorblind ? terrain[i] : undefined;
+        const key = tCode === undefined ? String(n) : `cb:${n}:${tCode}`;
+        let tex = this.numberTextures.get(key);
+        if (!tex) this.numberTextures.set(key, (tex = numberTexture(n, tCode)));
+        const labelMaterial = new THREE.MeshStandardMaterial({
+          map: tex,
+          transparent: true,
+          roughness: 0.58,
+          depthWrite: false,
+        });
+        const dialY = n === 6 || n === 8 ? TOP + 0.0518 : TOP + 0.0478;
+        const label = new THREE.Mesh(sculptedDialLabelGeometry, labelMaterial);
+        label.position.set(x, dialY, z);
+        this.board.add(label);
+        this.disposables.push(labelMaterial);
+      });
+      return;
+    }
+
     const discMaterial = std(0xf3ead2, { roughness: 0.7 });
     this.disposables.push(discMaterial);
     numbers.forEach((n, i) => {
@@ -3829,16 +4807,19 @@ export class BoardRenderer {
     });
   }
 
-  /** Sea approach waypoint from the northwest horizon (`pos = 0`) to right off the shore (`pos = steps - 1`). */
+  /** Sea approach waypoint from the northwest horizon (`pos = 0`) to right outside the moat frame (`pos = steps - 1`). */
   private barbarianWaypoint(pos: number, steps: number): { x: number; z: number; yaw: number } {
     const u = Math.min(1, Math.max(0, pos) / Math.max(1, steps - 1));
     const dirNear = [-0.84, -0.5426] as const;
     const dirFar = [-0.8, -0.6] as const;
     const coastProj = this.tileXZ.reduce((mx, [tx, tz]) => Math.max(mx, tx * dirNear[0] + tz * dirNear[1]), 2.8);
-    const farX = dirFar[0] * (coastProj + 4.15);
-    const farZ = dirFar[1] * (coastProj + 4.15);
-    const nearX = dirNear[0] * (coastProj + 2.22);
-    const nearZ = dirNear[1] * (coastProj + 2.22);
+    const frameProj = this.frameOuterProjection(dirNear[0], dirNear[1]);
+    const nearDist = Math.max(coastProj + 2.15, frameProj > 0 ? frameProj + 0.84 : 0);
+    const farDist = nearDist + 2.85;
+    const farX = dirFar[0] * farDist;
+    const farZ = dirFar[1] * farDist;
+    const nearX = dirNear[0] * nearDist;
+    const nearZ = dirNear[1] * nearDist;
     const x = farX + (nearX - farX) * u;
     const z = farZ + (nearZ - farZ) * u;
     return { x, z, yaw: -Math.atan2(-z, -x) };
@@ -3910,6 +4891,7 @@ export class BoardRenderer {
         const mz = (a[1] + b[1]) / 2;
         // Twin V-splayed shore walkways span z=+0.452, x=+-0.446 -> dock at +0.46 seaward locks flush onto both hex vertices!
         const dock: [number, number] = [mx + ox * 0.46, mz + oz * 0.46];
+        this.harborDockXZ[slot] = dock;
         const dockY = -0.02;
         const yaw = Math.atan2(-ox, -oz);
         q.setFromAxisAngle(up, yaw);
@@ -3999,6 +4981,7 @@ export class BoardRenderer {
       const mx = (a[0] + b[0]) / 2;
       const mz = (a[1] + b[1]) / 2;
       const dock: [number, number] = [mx + ox * 0.52, mz + oz * 0.52];
+      this.harborDockXZ[slot] = dock;
       docks.setMatrixAt(nDocks++, m.makeTranslation(dock[0], -0.015, dock[1]));
       for (const v of [a, b]) {
         const dx = dock[0] - v[0];
@@ -4109,7 +5092,7 @@ export class BoardRenderer {
     if (shoalModel?.static) {
       const batch = this.createLayeredBatch(shoalModel, valid.length, this.board, this.disposables);
       const shoalScale = 0.78;
-      const baseY = this.singleAllLand ? 0.015 : -0.126;
+      const baseY = -0.126;
       const harborDocks: [number, number][] = [];
       const activeHarbors = this.lastBoardData?.harbors ?? [];
       if (this.topology) {
@@ -4203,7 +5186,7 @@ export class BoardRenderer {
     pools.castShadow = pools.receiveShadow = false;
     ripples.castShadow = ripples.receiveShadow = false;
 
-    const surfaceY = this.singleAllLand ? 0.014 : -0.115;
+    const surfaceY = -0.115;
     let nShoals = 0;
     let nFish = 0;
 
