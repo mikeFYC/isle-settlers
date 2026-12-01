@@ -8,10 +8,10 @@
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 1185664
+      "bytes": 1185548
     }
   },
-  "totalBytes": 2302920,
+  "totalBytes": 2302804,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -151,7 +151,7 @@
     "Prop_BoardFrame": {
       "source": "Prop_BoardFrame.glb",
       "rawTris": 28128,
-      "finalTris": 3603
+      "finalTris": 3611
     },
     "Tile_Sea": {
       "source": "Tile_Sea.glb",
@@ -160,8 +160,8 @@
     },
     "Prop_NumberTokens": {
       "source": "Prop_NumberTokens.glb",
-      "rawTris": 25380,
-      "finalTris": 2425
+      "rawTris": 28908,
+      "finalTris": 2470
     }
   }
 }
