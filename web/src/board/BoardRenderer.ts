@@ -1969,7 +1969,7 @@ export class BoardRenderer {
         if (proj > coastProj) coastProj = proj;
       }
       const frameProj = this.frameOuterProjection(dx, dz);
-      const dist = Math.max(coastProj + 2.32, frameProj > 0 ? frameProj + 0.94 : 0);
+      const dist = Math.max(coastProj + 2.62, frameProj > 0 ? frameProj + 1.38 : 0);
       if (dist < bestScore) {
         bestScore = dist;
         chosen = [dx * dist, dz * dist];
@@ -1989,14 +1989,14 @@ export class BoardRenderer {
     const [anchorX, anchorZ] = this.findClearDiceSeaSpot();
     this.diceAnchor = [anchorX, anchorZ];
     const hasTray = Boolean(this.diceTrayGroup);
-    const spreadX = hasTray ? 0.21 : 0.34;
-    const eventZ = hasTray ? 0.22 : 0.54;
-    const mainZ = hasTray ? (opts?.citadels ? -0.11 : 0.0) : 0.0;
+    const spreadX = hasTray ? 0.27 : 0.34;
+    const eventZ = hasTray ? 0.26 : 0.54;
+    const mainZ = hasTray ? (opts?.citadels ? -0.15 : 0.0) : 0.0;
     const edgeSign = anchorX >= 0 ? 1 : -1;
 
     if (this.diceTrayGroup) {
       this.diceTrayGroup.position.set(anchorX, WATER - 0.005, anchorZ);
-      this.diceTrayGroup.scale.setScalar(1);
+      this.diceTrayGroup.scale.setScalar(1.32);
       this.diceTrayGroup.visible = true;
     }
 
@@ -3914,9 +3914,9 @@ export class BoardRenderer {
 
         for (let i = 0; i < steps; i++) {
           const wp = this.barbarianWaypoint(i, steps);
-          // Place beacon buoy 0.46m starboard of the flagship keel line for 0-clipping sea-lane framing
-          const latX = Math.sin(wp.yaw) * 0.46;
-          const latZ = Math.cos(wp.yaw) * 0.46;
+          // Place beacon buoy 0.52m starboard of the flagship keel line for 0-clipping sea-lane framing
+          const latX = Math.sin(wp.yaw) * 0.52;
+          const latZ = Math.cos(wp.yaw) * 0.52;
           const bx = wp.x + latX;
           const bz = wp.z + latZ;
           const ph = i * 1.19 + 0.5;
@@ -4209,17 +4209,18 @@ export class BoardRenderer {
         this.activeDiceSpecs = [];
       } else {
         animating = true;
-        const dieScaleBase = 1.48;
+        const trayScale = 1.32;
+        const dieScaleBase = this.diceTrayGroup ? 1.34 : 1.48;
         const trayY = WATER - 0.005;
-        const yFloor = this.diceTrayGroup ? trayY + 0.032 : WATER + 0.02;
+        const yFloor = this.diceTrayGroup ? trayY + 0.032 * trayScale : WATER + 0.02;
         if (this.diceTrayGroup) {
           const trayFade =
             elapsedAll > DICE_ROLL_MS + DICE_HOLD_MS
               ? Math.max(0.001, 1 - smooth01(Math.min(1, (elapsedAll - DICE_ROLL_MS - DICE_HOLD_MS) / DICE_FADE_MS)))
-              : Math.min(1, 0.35 + 0.65 * smooth01(elapsedAll / 180));
-          const trayBob = ecoActive ? Math.sin(now * 0.0021) * 0.006 : 0;
+              : Math.min(1, 0.92 + 0.08 * smooth01(elapsedAll / 120));
+          const trayBob = ecoActive ? Math.sin(now * 0.0021) * 0.005 : 0;
           this.diceTrayGroup.position.set(this.diceAnchor[0], trayY + trayBob, this.diceAnchor[1]);
-          this.diceTrayGroup.scale.setScalar(trayFade);
+          this.diceTrayGroup.scale.setScalar(trayScale * trayFade);
         }
         const qA = new THREE.Quaternion();
         const qB = new THREE.Quaternion();
@@ -4813,8 +4814,8 @@ export class BoardRenderer {
     const dirFar = [-0.8, -0.6] as const;
     const coastProj = this.tileXZ.reduce((mx, [tx, tz]) => Math.max(mx, tx * dirNear[0] + tz * dirNear[1]), 2.8);
     const frameProj = this.frameOuterProjection(dirNear[0], dirNear[1]);
-    const nearDist = Math.max(coastProj + 2.22, frameProj > 0 ? frameProj + 0.88 : 0);
-    const farDist = nearDist + 2.65;
+    const nearDist = Math.max(coastProj + 2.15, frameProj > 0 ? frameProj + 0.84 : 0);
+    const farDist = nearDist + 2.85;
     const farX = dirFar[0] * farDist;
     const farZ = dirFar[1] * farDist;
     const nearX = dirNear[0] * nearDist;

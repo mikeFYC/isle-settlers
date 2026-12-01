@@ -413,6 +413,23 @@ MATERIAL_PALETTE = {
     "Mat_Ore_Sapphire3D": ("#1e62d0", "#103c8a", 0.09, 0.24, "#000000", 0.0),
     "Mat_Sea_Epoxy_Ocean": ("#ffffff", "#ffffff", 0.14, 0.04, "#000000", 0.0),
     "Mat_Sea_Seabed": ("#ffffff", "#ffffff", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Hex_SeaStone": ("#3a5468", "#273a4a", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Hex_SeaStone_Alt": ("#2d4557", "#1e303e", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Sea_Moss_Stone": ("#3e5c3b", "#2a4028", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Reef_Wet": ("#243542", "#16222b", 0.22, 0.05, "#000000", 0.0),
+    "Mat_Reef_Basalt": ("#364654", "#24303a", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Coral_Rose": ("#ec5b78", "#c23450", 0.46, 0.00, "#000000", 0.0),
+    "Mat_Coral_SunAmber": ("#f29b38", "#c96e18", 0.44, 0.00, "#000000", 0.0),
+    "Mat_Coral_Violet": ("#9b5de5", "#6c35b5", 0.46, 0.00, "#000000", 0.0),
+    "Mat_Pearl_Shell": ("#f4ede2", "#d8ccba", 0.26, 0.16, "#000000", 0.0),
+    "Mat_Pearl_Luster": ("#fffaf2", "#e8eef8", 0.08, 0.35, "#ffffff", 0.15),
+    "Mat_Starfish_Ochre": ("#e87a32", "#ba5216", 0.52, 0.00, "#000000", 0.0),
+    "Mat_Seaweed_Kelp": ("#28885c", "#185c3d", 0.32, 0.00, "#000000", 0.0),
+    "Mat_Compass_Brass": ("#e4b242", "#b8841e", 0.22, 0.90, "#000000", 0.0),
+    "Mat_Buoy_Bronze": ("#c98c42", "#966122", 0.28, 0.86, "#000000", 0.0),
+    "Mat_Brass_Lantern": ("#eab848", "#be8a22", 0.20, 0.90, "#000000", 0.0),
+    "Mat_Copper_Patina": ("#48a892", "#2e7d6b", 0.42, 0.56, "#000000", 0.0),
+    "Mat_Cork_Float": ("#c89662", "#9e6e3e", 0.80, 0.00, "#000000", 0.0),
     "Mat_Ruby_Core": ("#ff2b4a", "#d90b28", 0.08, 0.05, "#ff1a3c", 3.4),
     "Mat_Dragon_Ember": ("#ff4814", "#b81404", 0.22, 0.00, "#ff2a00", 3.8),
     "Mat_Coal_Bed": ("#8f2408", "#3d0c02", 0.85, 0.00, "#ff3300", 2.8),
@@ -511,6 +528,7 @@ FINE_DETAIL_ASSETS = {
 VEIL_MATERIALS = {
     "Mat_Fog_Veil",
     "Mat_Sea_Spindrift",
+    "Mat_Sea_Epoxy_Ocean",
 }
 
 BEAM_MATERIALS = {
@@ -1157,6 +1175,13 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     g = min(1.0, 0.33 + 0.67 * (sg ** 0.74))
                     b = min(1.0, 0.39 + 0.61 * (sb ** 0.74))
                     alpha = 0.0 if sa <= 0.004 else min(0.88, (sa ** 0.68) * 1.48)
+                elif key == "Mat_Sea_Epoxy_Ocean":
+                    # Translucent Prussian-to-turquoise epoxy ocean surface letting coral reef & seabed shine through
+                    sheen = 0.96 + 0.12 * max(0.0, fnz)
+                    r = min(1.0, (0.010 + (sr ** 0.82) * 0.95) * sheen)
+                    g = min(1.0, (0.145 + (sg ** 0.78) * 0.82) * sheen)
+                    b = min(1.0, (0.245 + (sb ** 0.78) * 0.80) * sheen)
+                    alpha = min(0.76, max(0.36, sa * 0.86))
                 else:
                     r, g, b = sr, sg, sb
                     alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.75) * 1.25)
@@ -1184,11 +1209,15 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     r = min(1.0, (sr ** 0.86) * top_lift)
                     g = min(1.0, (sg ** 0.86) * top_lift)
                     b = min(1.0, (sb ** 0.86) * top_lift)
-                elif key in ("Mat_Cascade_Water", "Mat_Creek_Water", "Mat_Sea_Epoxy_Ocean"):
+                elif key in ("Mat_Cascade_Water", "Mat_Creek_Water"):
                     sheen = 0.98 + 0.10 * max(0.0, fnz)
                     r = min(1.0, sr * sheen)
                     g = min(1.0, sg * sheen)
                     b = min(1.0, sb * sheen)
+                elif key == "Mat_Sea_Seabed":
+                    r = min(1.0, (0.014 + (sr ** 0.82) * 0.92) * top_lift)
+                    g = min(1.0, (0.105 + (sg ** 0.78) * 0.84) * top_lift)
+                    b = min(1.0, (0.165 + (sb ** 0.78) * 0.82) * top_lift)
                 elif key in ("Mat_Fish_PelagicGold", "Mat_Fish_PelagicSilver"):
                     sheen = 1.05 + 0.18 * max(0.0, fnz)
                     r = min(1.0, sr * sheen)

@@ -8,10 +8,10 @@
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 1185548
+      "bytes": 1199980
     }
   },
-  "totalBytes": 2302804,
+  "totalBytes": 2317236,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -156,7 +156,7 @@
     "Tile_Sea": {
       "source": "Tile_Sea.glb",
       "rawTris": 38784,
-      "finalTris": 3498
+      "finalTris": 3499
     },
     "Prop_NumberTokens": {
       "source": "Prop_NumberTokens.glb",
