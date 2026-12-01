@@ -114,6 +114,8 @@ export interface BarbarianOarMount {
 export interface BarbarianShipLayers extends AssetLayers {
   flagStatic?: THREE.BufferGeometry;
   flagPivot: [number, number, number];
+  foreFlagStatic?: THREE.BufferGeometry;
+  foreFlagPivot: [number, number, number];
   oar?: THREE.BufferGeometry;
   oarMounts: BarbarianOarMount[];
 }
@@ -394,15 +396,20 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         }
       }
 
-      let barbFlagPivot: [number, number, number] = [-0.08064, 0.67184, 0];
+      let barbFlagPivot: [number, number, number] = [-0.0803, 0.6606, 0];
       let barbFlagStatic: THREE.BufferGeometry | undefined;
+      let barbForeFlagPivot: [number, number, number] = [0.1614, 0.521, 0];
+      let barbForeFlagStatic: THREE.BufferGeometry | undefined;
       let barbOar: THREE.BufferGeometry | undefined;
       let barbOarMounts: BarbarianOarMount[] = [];
       if (barbRoot) {
         for (const ch of barbRoot.children) {
           if (!(ch as THREE.Mesh).isMesh) continue;
           const mesh = ch as THREE.Mesh;
-          if (ch.name.endsWith('__flag_static')) {
+          if (ch.name.endsWith('__fore_flag_static')) {
+            barbForeFlagPivot = asVec3Tuple(mesh.userData?.pivot, barbForeFlagPivot);
+            barbForeFlagStatic = unpackMeshGeometry(mesh, barbForeFlagPivot);
+          } else if (ch.name.endsWith('__flag_static')) {
             barbFlagPivot = asVec3Tuple(mesh.userData?.pivot, barbFlagPivot);
             barbFlagStatic = unpackMeshGeometry(mesh, barbFlagPivot);
           } else if (ch.name.endsWith('__oar')) {
@@ -503,6 +510,8 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
           ...(barbRoot ? readStandardLayers(barbRoot) : {}),
           flagStatic: barbFlagStatic,
           flagPivot: barbFlagPivot,
+          foreFlagStatic: barbForeFlagStatic,
+          foreFlagPivot: barbForeFlagPivot,
           oar: barbOar,
           oarMounts: barbOarMounts,
         },

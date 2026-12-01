@@ -355,16 +355,23 @@ MATERIAL_PALETTE = {
     "Mat_Wolf_Pelt": ("#6b625a", "#453e38", 0.86, 0.00, "#000000", 0.0),
     "Mat_Horn_Bone": ("#efe5d0", "#cabca1", 0.44, 0.00, "#000000", 0.0),
     "Mat_Hemp_Rigging": ("#c6a168", "#9c7944", 0.78, 0.00, "#000000", 0.0),
-    "Mat_Dragon_Ember": ("#ff2a08", "#cc0c00", 0.14, 0.00, "#ff2e06", 5.2),
-    "Mat_Coal_Bed": ("#8c2908", "#5c1402", 0.72, 0.00, "#ff4500", 2.6),
-    "Mat_Siege_Flame_Out": ("#e03008", "#a81400", 0.22, 0.00, "#ff3800", 2.8),
-    "Mat_Siege_Flame_In": ("#fff070", "#ffb820", 0.08, 0.00, "#ffb800", 5.0),
+    "Mat_Dragon_Ember": ("#ff2a08", "#cc0c00", 0.14, 0.00, "#ff3808", 6.2),
+    "Mat_Coal_Bed": ("#8c2908", "#5c1402", 0.90, 0.00, "#ff4800", 2.1),
+    "Mat_Fire_Spark": ("#ffd454", "#ff9e18", 1.00, 0.00, "#ffb824", 3.4),
+    "Mat_Siege_Flame_Out": ("#e03008", "#a81400", 1.00, 0.00, "#ff3800", 1.75),
+    "Mat_Siege_Flame_In": ("#fff070", "#ffb820", 1.00, 0.00, "#ffb800", 2.45),
     "Mat_Rune_Slate": ("#1e2536", "#121724", 0.42, 0.22, "#000000", 0.0),
-    "Mat_Sapphire_Rune": ("#1c6ef2", "#0b3ca6", 0.12, 0.15, "#1266ff", 1.8),
-    "Mat_Sapphire_Core": ("#5cb8ff", "#2282f0", 0.08, 0.08, "#2ea0ff", 2.6),
-    "Mat_HolyFlame_Gold": ("#ff8c12", "#d94806", 0.20, 0.00, "#ff7b0a", 2.4),
-    "Mat_HolyFlame_Core": ("#ffe875", "#ffb82e", 0.10, 0.00, "#ffdc52", 3.8),
-    "Mat_Holy_Veil": ("#ffe27a", "#ffb838", 0.16, 0.05, "#ffc842", 1.15),
+    "Mat_Silver_Mirror": ("#dceafa", "#b4cbe6", 0.11, 0.97, "#000000", 0.0),
+    "Mat_Silver_Plate": ("#9eb6d4", "#7289a8", 0.19, 0.94, "#000000", 0.0),
+    "Mat_Blued_Steel": ("#24354c", "#141f2e", 0.27, 0.89, "#000000", 0.0),
+    "Mat_Forged_Pewter": ("#4a5b70", "#334152", 0.28, 0.88, "#000000", 0.0),
+    "Mat_Pale_Electrum": ("#ebd488", "#c29c40", 0.16, 0.95, "#000000", 0.0),
+    "Mat_Cobalt_Silk": ("#193c7a", "#0f2652", 0.42, 0.18, "#000000", 0.0),
+    "Mat_Sapphire_Rune": ("#1064f2", "#073496", 0.09, 0.18, "#1472ff", 1.75),
+    "Mat_Sapphire_Core": ("#6ad4ff", "#2896f5", 0.06, 0.10, "#52c8ff", 2.80),
+    "Mat_HolyFlame_Gold": ("#228dff", "#0c4ecc", 0.16, 0.00, "#2694ff", 2.35),
+    "Mat_HolyFlame_Core": ("#dcf8ff", "#8ae2ff", 0.08, 0.00, "#c8f4ff", 3.85),
+    "Mat_Holy_Veil": ("#b8e0ff", "#78b8ff", 0.12, 0.20, "#88ccff", 0.85),
     "Mat_Ivory_Warm": ("#f6eedc", "#e6d7ba", 0.26, 0.00, "#000000", 0.0),
     "Mat_Obsidian_Pip": ("#18171d", "#0d0c11", 0.15, 0.10, "#000000", 0.0),
     "Mat_Cinnabar_Pip": ("#cf2029", "#991118", 0.25, 0.00, "#000000", 0.0),
@@ -384,18 +391,26 @@ MATERIAL_PALETTE = {
     "Mat_Pine_NeedleDeep": ("#1d6330", "#134520", 0.62, 0.00, "#000000", 0.0),
     "Mat_Rattan_Gold": ("#cca055", "#a87c36", 0.72, 0.00, "#000000", 0.0),
     "Mat_Rattan_Dark": ("#9e7030", "#7a531e", 0.76, 0.00, "#000000", 0.0),
-    "Mat_Merino_Cream": ("#fcf8ef", "#eee4d0", 0.84, 0.00, "#000000", 0.0),
-    "Mat_Merino_Warm": ("#f3ead8", "#e0d2b8", 0.86, 0.00, "#000000", 0.0),
-    "Mat_Ribbon_Crimson": ("#d12634", "#9e1622", 0.36, 0.00, "#000000", 0.0),
+    "Mat_Pasture_Grass": ("#4e9936", "#377323", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Pasture_Clover": ("#6cb848", "#4f9430", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Merino_Cream": ("#fbf4e4", "#eadcc4", 0.86, 0.00, "#000000", 0.0),
+    "Mat_Merino_Warm": ("#efe2ca", "#dac8aa", 0.88, 0.00, "#000000", 0.0),
+    "Mat_Sheep_Muzzle": ("#59463e", "#45352f", 0.58, 0.00, "#000000", 0.0),
+    "Mat_Horn_Amber": ("#c99348", "#966626", 0.48, 0.00, "#000000", 0.0),
+    "Mat_Ribbon_Crimson": ("#d12634", "#9e1622", 0.38, 0.00, "#000000", 0.0),
     "Mat_Ribbon_RoyalBlue": ("#1f58b0", "#143b7a", 0.38, 0.00, "#000000", 0.0),
     "Mat_Willow_Dark": ("#855a2b", "#66421c", 0.76, 0.00, "#000000", 0.0),
     "Mat_Willow_Warm": ("#bd8946", "#996a2e", 0.72, 0.00, "#000000", 0.0),
     "Mat_Willow_Light": ("#d6a764", "#b58544", 0.70, 0.00, "#000000", 0.0),
-    "Mat_Wheat_Straw": ("#e5b84c", "#c4942c", 0.66, 0.00, "#000000", 0.0),
-    "Mat_Wheat_GoldRich": ("#f7c838", "#dba21c", 0.58, 0.00, "#000000", 0.0),
-    "Mat_Wheat_Amber": ("#dc9b1e", "#b57810", 0.62, 0.00, "#000000", 0.0),
+    "Mat_Wheat_Straw": ("#dcb044", "#b88924", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Wheat_GoldRich": ("#f6c434", "#d89c18", 0.54, 0.00, "#000000", 0.0),
+    "Mat_Wheat_Amber": ("#d48e1a", "#ab6b0e", 0.58, 0.00, "#000000", 0.0),
     "Mat_Oak_Charred": ("#4c3220", "#342014", 0.76, 0.00, "#000000", 0.0),
     "Mat_Basalt_Matrix": ("#353c48", "#232832", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Ore_Granite": ("#6e7a8a", "#505a68", 0.58, 0.06, "#000000", 0.0),
+    "Mat_Ore_SlateDark": ("#3b4452", "#282f3a", 0.44, 0.42, "#000000", 0.0),
+    "Mat_Ore_Silver": ("#d8e2ee", "#a6b4c6", 0.18, 0.92, "#000000", 0.0),
+    "Mat_Ore_Sapphire3D": ("#1e62d0", "#103c8a", 0.09, 0.24, "#000000", 0.0),
 }
 
 GLOW_MATERIALS = {
@@ -450,10 +465,9 @@ GLOW_MATERIALS = {
     "Mat_Buoy_FlameCore",
     "Mat_Dragon_Ember",
     "Mat_Coal_Bed",
+    "Mat_Fire_Spark",
     "Mat_Siege_Flame_Out",
     "Mat_Siege_Flame_In",
-    "Mat_HolyFlame_Gold",
-    "Mat_HolyFlame_Core",
 }
 
 COOL_GLOW_MATERIALS = {
@@ -464,6 +478,22 @@ COOL_GLOW_MATERIALS = {
     "Mat_Rune_Aqua",
     "Mat_Sapphire_Rune",
     "Mat_Sapphire_Core",
+    "Mat_HolyFlame_Gold",
+    "Mat_HolyFlame_Core",
+}
+
+FACETED_MATERIALS = {
+    "Mat_Ore_Sapphire3D",
+    "Mat_Ore_Granite",
+    "Mat_Ore_SlateDark",
+    "Mat_Crystal_Outer",
+    "Mat_Sapphire_Rune",
+}
+
+FINE_DETAIL_ASSETS = {
+    "Prop_ResourceBundles",
+    "Prop_KnightBanner",
+    "Prop_DiceSet",
 }
 
 VEIL_MATERIALS = {
@@ -778,26 +808,27 @@ def srgb_to_lin(c):
 
 
 def find_base_color_image_node(mat):
-    """Finds an Image Texture node connected directly (or via 1-2 nodes) to Principled BSDF Base Color."""
+    """Finds an Image Texture node connected to Principled BSDF Base Color or Emission Color."""
     if mat is None or not mat.node_tree:
         return None
     for nd in mat.node_tree.nodes:
         if nd.type == 'BSDF_PRINCIPLED':
-            bc_in = nd.inputs.get("Base Color")
-            if not bc_in or not bc_in.is_linked:
-                continue
-            stack = [bc_in.links[0].from_node]
-            visited = set()
-            while stack:
-                cur = stack.pop()
-                if cur in visited:
+            for sock_name in ("Base Color", "Emission Color"):
+                sock_in = nd.inputs.get(sock_name)
+                if not sock_in or not sock_in.is_linked:
                     continue
-                visited.add(cur)
-                if cur.type == 'TEX_IMAGE' and cur.image is not None and cur.image.size[0] > 0 and cur.image.size[1] > 0:
-                    return cur.image
-                for inp in cur.inputs:
-                    if inp.is_linked:
-                        stack.append(inp.links[0].from_node)
+                stack = [sock_in.links[0].from_node]
+                visited = set()
+                while stack:
+                    cur = stack.pop()
+                    if cur in visited:
+                        continue
+                    visited.add(cur)
+                    if cur.type == 'TEX_IMAGE' and cur.image is not None and cur.image.size[0] > 0 and cur.image.size[1] > 0:
+                        return cur.image
+                    for inp in cur.inputs:
+                        if inp.is_linked:
+                            stack.append(inp.links[0].from_node)
     return None
 
 
@@ -991,21 +1022,23 @@ def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False, root_inv_
     return slices
 
 
-def preclean_and_count_tris(slices, high_poly):
+def preclean_and_count_tris(slices, high_poly, fine_detail=False):
     """Welds micro-bevels and dissolves coplanar faces before proportional decimation."""
     tri_counts = {}
+    weld_dist = 0.00035 if fine_detail else 0.0020
+    dissolve_deg = 4.5 if fine_detail else 7.0
     for key, (_, bm) in slices.items():
         has_src_vcol = bm.loops.layers.color.get("SrcCol") is not None
-        if high_poly and len(bm.faces) > 600 and not has_src_vcol and key not in VEIL_MATERIALS and key not in BEAM_MATERIALS:
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0020)
-            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(7.0), verts=bm.verts, edges=bm.edges)
+        if high_poly and len(bm.faces) > 600 and not has_src_vcol and key not in VEIL_MATERIALS and key not in BEAM_MATERIALS and key not in FACETED_MATERIALS:
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_dist)
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(dissolve_deg), verts=bm.verts, edges=bm.edges)
         bmesh.ops.triangulate(bm, faces=bm.faces)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         tri_counts[key] = len(bm.faces)
     return tri_counts
 
 
-def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds):
+def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds, fine_detail=False):
     """Decimates a single-material bmesh to `target_tris` and bakes/preserves rich `Col` vertex colors."""
     cur_tris = len(bm.faces)
     if cur_tris == 0:
@@ -1013,7 +1046,7 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
         return None
 
     has_src_vcol = bm.loops.layers.color.get("SrcCol") is not None
-    protect_shells = has_src_vcol or layer_role in ("veil", "beam")
+    protect_shells = has_src_vcol or fine_detail or layer_role in ("veil", "beam") or key in FACETED_MATERIALS
 
     tmp_me = bpy.data.meshes.new(f"_tmp_{key}")
     bm.to_mesh(tmp_me)
@@ -1056,9 +1089,10 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
     bm_out.from_mesh(tmp_obj.data)
     bmesh.ops.triangulate(bm_out, faces=bm_out.faces)
     if layer_role not in ("veil", "beam"):
+        sharp_deg = 20.0 if key in FACETED_MATERIALS else 44.0
         sharp_edges = [
             e for e in bm_out.edges
-            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(44.0)
+            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(sharp_deg)
         ]
         if sharp_edges:
             bmesh.ops.split_edges(bm_out, edges=sharp_edges)
@@ -1069,11 +1103,13 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
     main_lin, alt_lin, rough, metal, em_lin, emi, _ = resolve_material_spec(mat_ref)
     z_min, z_max = z_bounds
     z_span = max(0.05, z_max - z_min)
+    key_light_dir = Vector((0.52, -0.45, 0.72)).normalized()
 
     src_col_layer = bm_out.loops.layers.color.get("SrcCol")
     col_layer = bm_out.loops.layers.color.new("Col")
     for f in bm_out.faces:
         fnz = f.normal.z
+        ndotl = max(0.0, f.normal.dot(key_light_dir))
         for loop in f.loops:
             co = loop.vert.co
             nval = 0.5 + 0.5 * noise.noise(co * 18.0 + Vector((3.7, 9.1, 5.3)))
@@ -1093,9 +1129,9 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
                     alpha = 0.0 if sa <= 0.004 else min(0.86, (sa ** 0.76) * 1.55)
                 elif layer_role == "beam":
                     # Vivid warm Tyndall Fresnel searchlight cone fading smoothly to alpha=0 at tip
-                    r = min(1.0, 0.45 + 0.55 * (sr ** 0.70))
-                    g = min(1.0, 0.34 + 0.54 * (sg ** 0.75))
-                    b = min(1.0, 0.14 + 0.42 * (sb ** 0.80))
+                    r = min(1.0, 0.52 + 0.48 * (sr ** 0.70))
+                    g = min(1.0, 0.36 + 0.50 * (sg ** 0.75))
+                    b = min(1.0, 0.12 + 0.34 * (sb ** 0.80))
                     alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.72) * 2.15)
                 elif key == "Mat_Fog_Veil":
                     # Luminous pearl-slate floating marine cloud banks with feathered edges
@@ -1110,9 +1146,17 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
                 lum = max(0.82, min(1.0, (0.90 + 0.10 * nval) * top_lift))
                 r, g, b = lum, lum, lum
             elif layer_role in ("glow", "coolglow"):
-                r = min(1.0, main_lin[0] * 0.58 + em_lin[0] * 0.62)
-                g = min(1.0, main_lin[1] * 0.58 + em_lin[1] * 0.58)
-                b = min(1.0, main_lin[2] * 0.58 + em_lin[2] * 0.58)
+                if src_col_layer is not None:
+                    sc = loop[src_col_layer]
+                    sr, sg, sb = max(0.0, float(sc[0])), max(0.0, float(sc[1])), max(0.0, float(sc[2]))
+                    boost = 1.12 if key == "Mat_Siege_Flame_In" else 1.0
+                    r = min(1.0, sr * boost)
+                    g = min(1.0, sg * (1.06 if key == "Mat_Siege_Flame_In" else 0.94))
+                    b = min(1.0, sb * (1.0 if key == "Mat_Siege_Flame_In" else 0.86))
+                else:
+                    r = min(1.0, main_lin[0] * 0.58 + em_lin[0] * 0.62)
+                    g = min(1.0, main_lin[1] * 0.58 + em_lin[1] * 0.58)
+                    b = min(1.0, main_lin[2] * 0.58 + em_lin[2] * 0.58)
             elif src_col_layer is not None:
                 # Preserve authored multi-color `COLOR_0` (`Mountains_Massif` rock/snow/scree/moss or baked `Col_Water`)
                 sc = loop[src_col_layer]
@@ -1145,13 +1189,27 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds)
                 r = alt_lin[0] * (1.0 - mix_f) + main_lin[0] * mix_f
                 g = alt_lin[1] * (1.0 - mix_f) + main_lin[1] * mix_f
                 b = alt_lin[2] * (1.0 - mix_f) + main_lin[2] * mix_f
+            elif key == "Mat_Ore_Sapphire3D":
+                # Faceted PBR royal-sapphire crystal prism: deep shadow facets + crisp sunlit gem edge glints
+                r = main_lin[0] * (1.0 - nval * 0.45) + alt_lin[0] * (nval * 0.45)
+                g = main_lin[1] * (1.0 - nval * 0.45) + alt_lin[1] * (nval * 0.45)
+                b = main_lin[2] * (1.0 - nval * 0.45) + alt_lin[2] * (nval * 0.45)
+                facet_shade = 0.62 + 0.68 * ndotl + 0.14 * max(0.0, fnz)
+                spec = (ndotl ** 5.0) * 0.34
+                r = min(1.0, r * facet_shade + spec * 0.45)
+                g = min(1.0, g * facet_shade + spec * 0.78)
+                b = min(1.0, b * facet_shade + spec)
             else:
                 r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
                 g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)
                 b = main_lin[2] * (1.0 - nval * 0.65) + alt_lin[2] * (nval * 0.65)
                 if metal >= 0.5:
-                    sheen = 1.06 + 0.20 * max(0.0, fnz)
-                    r, g, b = r * sheen, g * sheen, b * sheen
+                    # Directional NMM shading: preserves cool steel/mithril shadow midtones + crisp bevel glints without white washout
+                    nmm_shade = (0.68 + 0.40 * ndotl + 0.08 * max(0.0, fnz)) * ao
+                    spec = (ndotl ** 7.0) * (0.18 if rough < 0.22 else 0.08)
+                    r = min(1.0, r * nmm_shade + spec)
+                    g = min(1.0, g * nmm_shade + spec)
+                    b = min(1.0, b * nmm_shade + spec)
                 else:
                     r, g, b = r * ao * top_lift, g * ao * top_lift, b * ao * top_lift
                 r, g, b = min(1.0, r), min(1.0, g), min(1.0, b)
@@ -1332,6 +1390,8 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         oar_meshes = []
         oar_inv_mat = None
         oar_mounts = []
+        fore_flag_meshes = []
+        fore_flag_pivot_bl = None
         multi_children = []
 
         if name in ("Prop_Harbor", "Prop_PirateLair", "Piece_BarbarianShip", "Prop_KnightBanner"):
@@ -1418,6 +1478,10 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if name == "Piece_BarbarianShip":
                 if oname.startswith("BarbShip_WarPennant"):
                     flag_meshes.append(o)
+                    continue
+                if oname.startswith("BarbShip_ForePennant"):
+                    fore_flag_meshes.append(o)
+                    fore_flag_pivot_bl = o.matrix_world.to_translation().copy()
                     continue
                 if oname.startswith("BarbShip_Oar_"):
                     loc = o.matrix_world.to_translation()
@@ -1533,6 +1597,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         tracked_objs = (
             all_meshes
             + flag_meshes
+            + fore_flag_meshes
             + crown_meshes
             + explicit_rotor_meshes
             + beacon_meshes
@@ -1553,7 +1618,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         # Compute overall Z bounds for vertical AO gradient
         zs = [
             (o.matrix_world @ v.co).z
-            for o in (all_meshes + flag_meshes + crown_meshes + explicit_rotor_meshes + beacon_meshes + skiff_meshes)
+            for o in (all_meshes + flag_meshes + fore_flag_meshes + crown_meshes + explicit_rotor_meshes + beacon_meshes + skiff_meshes)
             for v in o.data.vertices
         ]
         z_bounds = (min(zs), max(zs)) if zs else (0.0, 0.6)
@@ -1578,6 +1643,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if flag_meshes
             else {}
         )
+        fore_flag_slices = extract_bmesh_slices_from_objects(fore_flag_meshes) if fore_flag_meshes else {}
         crown_slices = extract_bmesh_slices_from_objects(crown_meshes) if crown_meshes else {}
         beacon_slices = extract_bmesh_slices_from_objects(beacon_meshes) if beacon_meshes else {}
         beam_slices = extract_bmesh_slices_from_objects(beam_meshes) if beam_meshes else {}
@@ -1618,26 +1684,30 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             else {}
         )
 
+        is_fine = name in FINE_DETAIL_ASSETS
         high_poly = raw_tris > int(target_tris * 1.6)
-        main_counts = preclean_and_count_tris(main_slices, high_poly)
-        flag_counts = preclean_and_count_tris(flag_slices, high_poly)
-        crown_counts = preclean_and_count_tris(crown_slices, high_poly)
+        main_counts = preclean_and_count_tris(main_slices, high_poly, fine_detail=is_fine)
+        flag_counts = preclean_and_count_tris(flag_slices, high_poly, fine_detail=is_fine)
+        fore_flag_counts = preclean_and_count_tris(fore_flag_slices, high_poly, fine_detail=True)
+        crown_counts = preclean_and_count_tris(crown_slices, high_poly, fine_detail=is_fine)
         rotor_counts = preclean_and_count_tris(rotor_slices, high_poly)
         beacon_counts = preclean_and_count_tris(beacon_slices, high_poly)
         beam_counts = preclean_and_count_tris(beam_slices, False)
         skiff_counts = preclean_and_count_tris(skiff_slices, high_poly)
-        sheep_counts = preclean_and_count_tris(sheep_slices, high_poly)
+        sheep_counts = preclean_and_count_tris(sheep_slices, high_poly, fine_detail=True)
         cart_counts = preclean_and_count_tris(cart_slices, high_poly)
-        fish_gold_counts = preclean_and_count_tris(fish_gold_slices, high_poly)
-        fish_silver_counts = preclean_and_count_tris(fish_silver_slices, high_poly)
-        oar_counts = preclean_and_count_tris(oar_slices, high_poly)
+        fish_gold_counts = preclean_and_count_tris(fish_gold_slices, high_poly, fine_detail=True)
+        fish_silver_counts = preclean_and_count_tris(fish_silver_slices, high_poly, fine_detail=True)
+        oar_counts = preclean_and_count_tris(oar_slices, high_poly, fine_detail=True)
 
         # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
         rotor_cap = 1050 if name == "Tile_Fog" else 560
-        flag_cap = 420 if name == "Prop_KnightBanner" else 260
+        flag_cap = 520 if name == "Piece_BarbarianShip" else (460 if name == "Prop_KnightBanner" else 260)
         sub_budget = 0
         if flag_counts:
             sub_budget += min(flag_cap, sum(flag_counts.values()))
+        if fore_flag_counts:
+            sub_budget += min(180, sum(fore_flag_counts.values()))
         if crown_counts:
             sub_budget += min(480, sum(crown_counts.values()))
         if rotor_counts:
@@ -1661,7 +1731,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
 
         main_budget = max(600, target_tris - sub_budget)
 
-        def bake_group(slices_dict, counts_dict, group_budget, z_b=z_bounds):
+        def bake_group(slices_dict, counts_dict, group_budget, z_b=z_bounds, fd=is_fine):
             by_layer = {"static": [], "tint": [], "glow": [], "coolglow": [], "track": [], "veil": [], "beam": []}
             weights = {k: (cnt ** 0.88) for k, cnt in counts_dict.items() if cnt > 0}
             w_sum = sum(weights.values()) or 1.0
@@ -1674,7 +1744,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 role = layer_for_material(name, k)
                 min_floor = 48 if role in ("veil", "beam") else (36 if role in ("glow", "coolglow", "track") else 28)
                 slot_target = cnt if total_cur <= group_budget else max(min_floor, int(round(group_budget * (weights[k] / w_sum))))
-                baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_b)
+                baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_b, fine_detail=fd)
                 if baked_bm is not None:
                     by_layer[role].append(baked_bm)
             return by_layer
@@ -1682,25 +1752,26 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         main_baked = bake_group(main_slices, main_counts, main_budget) if main_counts else {
             "static": [], "tint": [], "glow": [], "coolglow": [], "track": [], "veil": [], "beam": []
         }
-        flag_baked = bake_group(flag_slices, flag_counts, flag_cap) if flag_counts else None
-        crown_baked = bake_group(crown_slices, crown_counts, 480) if crown_counts else None
+        flag_baked = bake_group(flag_slices, flag_counts, flag_cap, fd=True) if flag_counts else None
+        fore_flag_baked = bake_group(fore_flag_slices, fore_flag_counts, 180, fd=True) if fore_flag_counts else None
+        crown_baked = bake_group(crown_slices, crown_counts, 480, fd=True) if crown_counts else None
         rotor_baked = bake_group(rotor_slices, rotor_counts, rotor_cap) if rotor_counts else None
         beacon_baked = bake_group(beacon_slices, beacon_counts, 240) if beacon_counts else None
         beam_baked = bake_group(beam_slices, beam_counts, 380) if beam_counts else None
         skiff_baked = bake_group(skiff_slices, skiff_counts, 360) if skiff_counts else None
-        sheep_baked = bake_group(sheep_slices, sheep_counts, 380, z_b=(0.0, 0.14)) if sheep_counts else None
+        sheep_baked = bake_group(sheep_slices, sheep_counts, 380, z_b=(0.0, 0.14), fd=True) if sheep_counts else None
         cart_baked = bake_group(cart_slices, cart_counts, 340) if cart_counts else None
-        fish_gold_baked = bake_group(fish_gold_slices, fish_gold_counts, 420, z_b=(-0.05, 0.05)) if fish_gold_counts else None
-        fish_silver_baked = bake_group(fish_silver_slices, fish_silver_counts, 420, z_b=(-0.05, 0.05)) if fish_silver_counts else None
-        oar_baked = bake_group(oar_slices, oar_counts, 180, z_b=(-0.02, 0.02)) if oar_counts else None
+        fish_gold_baked = bake_group(fish_gold_slices, fish_gold_counts, 420, z_b=(-0.05, 0.05), fd=True) if fish_gold_counts else None
+        fish_silver_baked = bake_group(fish_silver_slices, fish_silver_counts, 420, z_b=(-0.05, 0.05), fd=True) if fish_silver_counts else None
+        oar_baked = bake_group(oar_slices, oar_counts, 180, z_b=(-0.02, 0.02), fd=True) if oar_counts else None
 
         multi_baked = []
         if multi_children:
             per_child_budget = max(480, target_tris // len(multi_children))
             for suffix_tag, child_obj, child_zb in multi_children:
                 ch_slices = extract_bmesh_slices_from_objects([child_obj], root_inv_matrix=child_obj.matrix_world.inverted())
-                ch_counts = preclean_and_count_tris(ch_slices, True)
-                multi_baked.append((suffix_tag, bake_group(ch_slices, ch_counts, per_child_budget, z_b=child_zb)))
+                ch_counts = preclean_and_count_tris(ch_slices, True, fine_detail=True)
+                multi_baked.append((suffix_tag, bake_group(ch_slices, ch_counts, per_child_budget, z_b=child_zb, fd=True)))
 
         # Clear scene objects and construct clean export hierarchy for this asset
         for o in list(bpy.data.objects):
@@ -1778,6 +1849,19 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                             extras=flag_extras,
                         )
                         out_tris += t
+
+        if fore_flag_baked:
+            fore_piv = fore_flag_pivot_bl if fore_flag_pivot_bl is not None else Vector((0.1614, 0.0, 0.5210))
+            for role, bms in fore_flag_baked.items():
+                if bms:
+                    _, t = build_layer_mesh_object(
+                        f"{name}__fore_flag_{role}",
+                        bms,
+                        layer_mats[role],
+                        root_empty,
+                        pivot_bl=fore_piv,
+                    )
+                    out_tris += t
 
         if crown_baked:
             crown_pivot = (

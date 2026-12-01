@@ -4,14 +4,14 @@
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 906124
+      "bytes": 1032132
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 973012
+      "bytes": 986348
     }
   },
-  "totalBytes": 1879136,
+  "totalBytes": 2018480,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -65,23 +65,23 @@
     },
     "Piece_BarbarianShip": {
       "source": "Piece_BarbarianShip.glb",
-      "rawTris": 35374,
-      "finalTris": 4019
+      "rawTris": 42356,
+      "finalTris": 4029
     },
     "Prop_KnightBanner": {
       "source": "Prop_KnightBanner.glb",
-      "rawTris": 26780,
-      "finalTris": 2894
+      "rawTris": 27884,
+      "finalTris": 3662
     },
     "Prop_DiceSet": {
       "source": "Prop_DiceSet.glb",
       "rawTris": 34488,
-      "finalTris": 3598
+      "finalTris": 3594
     },
     "Prop_ResourceBundles": {
       "source": "Prop_ResourceBundles.glb",
-      "rawTris": 40542,
-      "finalTris": 3256
+      "rawTris": 42420,
+      "finalTris": 6794
     },
     "Tile_Hills": {
       "source": "Tile_Hills.glb",
@@ -101,7 +101,7 @@
     "Tile_Pasture": {
       "source": "Tile_Pasture.glb",
       "rawTris": 34434,
-      "finalTris": 4471
+      "finalTris": 4469
     },
     "Tile_Mountains": {
       "source": "Tile_Mountains.glb",

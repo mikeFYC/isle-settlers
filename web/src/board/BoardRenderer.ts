@@ -64,8 +64,8 @@ const THEME_GLOW: Record<
     smokeEmissive: 0x2b2824,
     smokeOpacity: 0.58,
     veilColor: 0xffffff,
-    beamColor: 0xfff0c2,
-    beamOpacity: 0.42,
+    beamColor: 0xffffff,
+    beamOpacity: 0.44,
   },
   sunset: {
     emissive: 0xff7b1c,
@@ -76,7 +76,7 @@ const THEME_GLOW: Record<
     smokeEmissive: 0x6b3b28,
     smokeOpacity: 0.68,
     veilColor: 0xffe4cf,
-    beamColor: 0xffc870,
+    beamColor: 0xfbf7ef,
     beamOpacity: 0.78,
   },
   night: {
@@ -88,7 +88,7 @@ const THEME_GLOW: Record<
     smokeEmissive: 0x1f3044,
     smokeOpacity: 0.54,
     veilColor: 0x9ab4d4,
-    beamColor: 0xffd27d,
+    beamColor: 0xf4f8ff,
     beamOpacity: 0.96,
   },
 };
@@ -1031,6 +1031,8 @@ export class BoardRenderer {
   private activeDiceSpecs: DiceAnimSpec[] = [];
   private diceAnimStart = -1e9;
   private barbarianPennant: THREE.Mesh | null = null;
+  private barbarianForePennant: THREE.Mesh | null = null;
+  private barbarianFireMat: THREE.MeshBasicMaterial | null = null;
   private barbarianOars: THREE.InstancedMesh | null = null;
   private barbarianOarMounts: BarbarianOarMount[] = [];
   private usingDedicatedBarbarianGlb = false;
@@ -1885,11 +1887,11 @@ export class BoardRenderer {
       this.barbarianSailMat.metalness = 0.14;
       this.barbarianSailMat.needsUpdate = true;
 
-      this.barbarianGlowMat.vertexColors = true;
-      this.barbarianGlowMat.color.setHex(0xffffff);
-      this.barbarianGlowMat.emissive.setHex(0xff3808);
-      this.barbarianGlowMat.emissiveIntensity = 1.6;
-      this.barbarianGlowMat.needsUpdate = true;
+      this.barbarianFireMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+      });
+      this.sceneDisposables.push(this.barbarianFireMat);
 
       const bScale = 1.08;
       const bHullMesh = new THREE.Mesh(models.barbarianShip.static, this.barbarianSailMat);
@@ -1898,7 +1900,7 @@ export class BoardRenderer {
       this.barbarianShip.add(bHullMesh);
 
       if (models.barbarianShip.glow) {
-        const bGlowMesh = new THREE.Mesh(models.barbarianShip.glow, this.barbarianGlowMat);
+        const bGlowMesh = new THREE.Mesh(models.barbarianShip.glow, this.barbarianFireMat);
         bGlowMesh.scale.setScalar(bScale);
         this.barbarianShip.add(bGlowMesh);
       }
@@ -1911,6 +1913,16 @@ export class BoardRenderer {
         bPennant.castShadow = true;
         this.barbarianShip.add(bPennant);
         this.barbarianPennant = bPennant;
+      }
+
+      if (models.barbarianShip.foreFlagStatic) {
+        const ffp = models.barbarianShip.foreFlagPivot;
+        const bForePennant = new THREE.Mesh(models.barbarianShip.foreFlagStatic, this.barbarianSailMat);
+        bForePennant.position.set(ffp[0] * bScale, ffp[1] * bScale, ffp[2] * bScale);
+        bForePennant.scale.setScalar(bScale);
+        bForePennant.castShadow = true;
+        this.barbarianShip.add(bForePennant);
+        this.barbarianForePennant = bForePennant;
       }
 
       if (models.barbarianShip.oar && models.barbarianShip.oarMounts.length) {
@@ -3124,6 +3136,11 @@ export class BoardRenderer {
         const waveRoll = ecoActive ? Math.cos(now * 0.0063 + 0.4) * 0.08 : 0;
         this.barbarianPennant.rotation.set(waveRoll, waveYaw, 0);
       }
+      if (this.barbarianForePennant) {
+        const fYaw = ecoActive ? Math.sin(now * 0.0061 - 0.5) * 0.26 : 0;
+        const fRoll = ecoActive ? Math.sin(now * 0.0079 + 0.4) * 0.11 : 0;
+        this.barbarianForePennant.rotation.set(fRoll, fYaw, 0);
+      }
 
       if (this.barbarianOars && this.barbarianOarMounts.length) {
         const bScale = 1.08;
@@ -3144,7 +3161,8 @@ export class BoardRenderer {
       }
 
       const usingGlbPirate = Boolean(this.pieceModels?.pirateShip.static);
-      const nightBoost = this._theme === 'night' ? 1.8 : this._theme === 'sunset' ? 0.9 : 0;
+      const fireThemeMul = this._theme === 'night' ? 1.42 : this._theme === 'sunset' ? 1.26 : 1.12;
+      const fireFlicker = ecoActive ? 1 + 0.08 * Math.sin(now * 0.011) + 0.05 * Math.sin(now * 0.023 + 1.1) : 1;
       if (this.barbarianWarning) {
         const elapsed = now - this.barbarianPulseStart;
         const pulsing = elapsed >= 0 && elapsed < BARBARIAN_PULSE_MS;
@@ -3154,7 +3172,10 @@ export class BoardRenderer {
           this.barbarianSailMat.color.setHex(0xffffff);
           this.barbarianSailMat.emissive.setHex(0x6e0d14);
           this.barbarianSailMat.emissiveIntensity = 0.18 + 0.34 * wave;
-          this.barbarianGlowMat.emissiveIntensity = 2.8 + nightBoost + 2.4 * wave;
+          if (this.barbarianFireMat) {
+            const fMul = (fireThemeMul + 0.42 * wave) * fireFlicker;
+            this.barbarianFireMat.color.setRGB(fMul, fMul * 0.94, fMul * 0.88);
+          }
         } else {
           this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xc89a9e : 0x3b1218);
           this.barbarianSailMat.emissive.setHex(0x8f141c);
@@ -3170,7 +3191,10 @@ export class BoardRenderer {
           this.barbarianSailMat.color.setHex(0xffffff);
           this.barbarianSailMat.emissive.setHex(0x000000);
           this.barbarianSailMat.emissiveIntensity = 0;
-          this.barbarianGlowMat.emissiveIntensity = 1.6 + nightBoost;
+          if (this.barbarianFireMat) {
+            const fMul = fireThemeMul * fireFlicker;
+            this.barbarianFireMat.color.setRGB(fMul, fMul * 0.96, fMul * 0.92);
+          }
         } else {
           this.barbarianSailMat.color.setHex(usingGlbPirate ? 0xb8b2be : 0x221c24);
           this.barbarianSailMat.emissive.setHex(0x000000);
