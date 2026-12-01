@@ -10,7 +10,7 @@ import { account, accountsEnabled } from '../net/account';
 import { fetchPublicRooms, requestQuickMatch, saveName, savedName } from '../net/connection';
 import { canInstallPwa, promptInstallPwa } from '../pwa';
 import { AccountPanel } from './Account';
-import { SoundToggle, ThemeToggle } from './Hud';
+import { MotionToggle, SoundToggle, ThemeToggle } from './Hud';
 import { Rankings } from './Ranking';
 import { ReplayHistory } from './ReplayHistory';
 import { LangToggle } from './ShortcutsModal';
@@ -202,6 +202,7 @@ export function Lobby(props: {
             </button>
             <LangToggle class="ghost small" />
             <ThemeToggle renderer={props.renderer} class="ghost small" />
+            <MotionToggle renderer={props.renderer} class="ghost small" />
             <SoundToggle class="ghost small" />
             <Show when={canInstallPwa()}>
               <button class="primary small" onClick={() => void promptInstallPwa()} title="安装为桌面/手机离线应用">

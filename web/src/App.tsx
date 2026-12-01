@@ -3,7 +3,7 @@ import { toggleMute } from './audio/sound';
 import { isColorblindMode, onColorblindChange, toggleColorblindMode } from './board/a11y';
 import type { BoardRenderer, Insets, PickKind } from './board/BoardRenderer';
 import { DailyChallengeModal, SetupAdvisorOverlay } from './components/DailyChallenge';
-import { DiceView, Flights, GameLog, HandBar, PlayerList, SoundToggle, ThemeToggle, TileTooltip } from './components/Hud';
+import { DiceView, Flights, GameLog, HandBar, MotionToggle, PlayerList, SoundToggle, ThemeToggle, TileTooltip } from './components/Hud';
 import { Lobby, randomSeed, type CreateRoom } from './components/Lobby';
 import { MapWorkshopModal } from './components/MapWorkshop';
 import {
@@ -47,6 +47,7 @@ declare global {
       game: () => Game | null;
       conn: () => Connection | null;
       project: (kind: PickKind, id: number) => { x: number; y: number };
+      renderer: () => BoardRenderer;
     };
   }
 }
@@ -126,7 +127,7 @@ export default function App() {
       setBackend(r.backend);
       setRenderer(r);
       setStatus('');
-      if (params.has('debug')) window.__isle = { game, conn, project: (k, id) => r.project(k, id) };
+      if (params.has('debug')) window.__isle = { game, conn, project: (k, id) => r.project(k, id), renderer: () => r };
       openInvite();
     } catch (err) {
       console.error(err);
@@ -555,6 +556,7 @@ export default function App() {
               </button>
               <LangToggle class="ghost" />
               <ThemeToggle renderer={renderer()} class="ghost" />
+              <MotionToggle renderer={renderer()} class="ghost" />
               <SoundToggle class="ghost" />
               <button
                 class="ghost log-toggle"

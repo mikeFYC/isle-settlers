@@ -6,7 +6,7 @@ import { errorText } from '../game/text';
 import { account, accountsEnabled } from '../net/account';
 import { inviteLink, savedName, saveName, type Connection } from '../net/connection';
 import { AccountPanel, Verified } from './Account';
-import { SoundToggle, ThemeToggle } from './Hud';
+import { MotionToggle, SoundToggle, ThemeToggle } from './Hud';
 import { TierBadge } from './Ranking';
 import { LangToggle } from './ShortcutsModal';
 
@@ -163,6 +163,7 @@ export function RoomLobby(props: {
                   </button>
                   <LangToggle class="ghost small" />
                   <ThemeToggle renderer={props.renderer} class="ghost small" />
+                  <MotionToggle renderer={props.renderer} class="ghost small" />
                   <SoundToggle class="ghost small" />
                 </div>
               </div>

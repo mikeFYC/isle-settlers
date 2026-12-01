@@ -458,6 +458,9 @@ export function createGame(source: GameSource, renderer: BoardRenderer) {
   function handleEvents(events: Event[], v: PlayerView, animate: boolean) {
     const lines: LogEntry[] = [];
     let lastSettlement = -1;
+    const hasBarbarianShipEvent = events.some(
+      (ev) => ev.type === 'BarbarianAdvanced' || ev.type === 'BarbariansRepelled' || ev.type === 'CityPillaged',
+    );
     for (const e of events) {
       const text = describe(e, name);
       const seat = 'player' in e.value ? e.value.player : 'thief' in e.value ? e.value.thief : null;
@@ -465,6 +468,12 @@ export function createGame(source: GameSource, renderer: BoardRenderer) {
       switch (e.type) {
         case 'DiceRolled':
           setDice({ values: e.value.dice, key: logId });
+          if (animate) {
+            renderer.roll3DDice(e.value.dice[0], e.value.dice[1], {
+              citadels,
+              barbarianEvent: hasBarbarianShipEvent,
+            });
+          }
           break;
         case 'SettlementBuilt':
           lastSettlement = e.value.vertex;
@@ -528,15 +537,19 @@ export function createGame(source: GameSource, renderer: BoardRenderer) {
 
   function launchFrom(seat: number, got: ResourceSet, tiles: number[]) {
     const out: Flight[] = [];
+    const bursts3D: { tile: number; seat: number; resource: number }[] = [];
     got.forEach((count, r) => {
       const sources = tiles.filter((t) => PRODUCES[board.terrain[t]] === r);
       for (let i = 0; i < count; i++) {
         const t = sources[i % Math.max(1, sources.length)];
         const from = t === undefined ? { x: innerWidth / 2, y: innerHeight / 2 } : renderer.project('tile', t);
         out.push({ id: ++flightId, from, seat, resource: r });
+        if (t !== undefined) bursts3D.push({ tile: t, seat, resource: r });
       }
     });
     if (!out.length) return;
+    renderer.pulseProduction(tiles);
+    if (bursts3D.length) renderer.spawnResourceBursts(bursts3D);
     setFlights((f) => [...f, ...out]);
     window.setTimeout(() => setFlights((f) => f.filter((x) => !out.includes(x))), 1100);
   }
