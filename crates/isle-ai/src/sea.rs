@@ -68,7 +68,7 @@ fn explorer_edge_bonus(s: &GameState, p: u8, edge: u8) -> f32 {
 /// Extra value of settling `v` for `p`: the bonus for a first settlement on
 /// an island they did not start on.
 pub(crate) fn island_bonus_value(s: &GameState, p: u8, v: u8) -> f32 {
-    if s.board.layout.island_bonus() == 0 {
+    if s.board.layout.island_bonus() == 0 || s.is_setup() {
         return 0.0;
     }
     let island = s.board.vertex_island[v as usize];

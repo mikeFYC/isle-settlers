@@ -45,6 +45,8 @@ export const LAYOUT_SPECS: Record<BoardLayout, LayoutSpec> = {
   FogIslands: { code: 'F', numTiles: 33, numHarbors: 9, label: '迷雾海域 (33格 · 2–4人)' },
   ArchipelagoExtended: { code: 'X', numTiles: 46, numHarbors: 11, label: '扩展群岛 (46格 · 5–6人)' },
   FogIslandsExtended: { code: 'Z', numTiles: 46, numHarbors: 11, label: '扩展迷雾 (46格 · 5–6人)' },
+  FourIslands: { code: 'Q', numTiles: 34, numHarbors: 10, label: '四岛十字海疆 (34格 · 2–4人)' },
+  FourIslandsExtended: { code: 'W', numTiles: 46, numHarbors: 12, label: '扩展四岛海疆 (46格 · 5–6人)' },
 };
 
 const CHAR_TO_LAYOUT: Record<string, BoardLayout> = {
@@ -54,6 +56,8 @@ const CHAR_TO_LAYOUT: Record<string, BoardLayout> = {
   F: 'FogIslands',
   X: 'ArchipelagoExtended',
   Z: 'FogIslandsExtended',
+  Q: 'FourIslands',
+  W: 'FourIslandsExtended',
 };
 
 const TERRAIN_TO_CHAR: Record<Terrain, string> = {
@@ -166,7 +170,9 @@ export function isSeafaringLayout(layout: BoardLayout): boolean {
     layout === 'Archipelago' ||
     layout === 'FogIslands' ||
     layout === 'ArchipelagoExtended' ||
-    layout === 'FogIslandsExtended'
+    layout === 'FogIslandsExtended' ||
+    layout === 'FourIslands' ||
+    layout === 'FourIslandsExtended'
   );
 }
 
@@ -174,11 +180,16 @@ export function isFogLayout(layout: BoardLayout): boolean {
   return layout === 'FogIslands' || layout === 'FogIslandsExtended';
 }
 
+export function isFourIslandsLayout(layout: BoardLayout): boolean {
+  return layout === 'FourIslands' || layout === 'FourIslandsExtended';
+}
+
 export function isExtendedLayout(layout: BoardLayout): boolean {
   return (
     layout === 'Extended' ||
     layout === 'ArchipelagoExtended' ||
-    layout === 'FogIslandsExtended'
+    layout === 'FogIslandsExtended' ||
+    layout === 'FourIslandsExtended'
   );
 }
 
@@ -198,6 +209,8 @@ export function layoutFor(scenario: Scenario, players: number): BoardLayout {
       return ext ? 'ArchipelagoExtended' : 'Archipelago';
     case 'FogIslands':
       return ext ? 'FogIslandsExtended' : 'FogIslands';
+    case 'FourIslands':
+      return ext ? 'FourIslandsExtended' : 'FourIslands';
     case 'Classic':
     case 'Citadels':
     case 'Fishermen':
@@ -220,6 +233,10 @@ export function defaultScenarioPlayersForLayout(layout: BoardLayout): { scenario
       return { scenario: 'Archipelago', players: 6 };
     case 'FogIslandsExtended':
       return { scenario: 'FogIslands', players: 6 };
+    case 'FourIslands':
+      return { scenario: 'FourIslands', players: 4 };
+    case 'FourIslandsExtended':
+      return { scenario: 'FourIslands', players: 6 };
   }
 }
 
@@ -688,10 +705,17 @@ export function validateDraftMap(draft: DraftMap, topo: Topology): DraftValidati
   }
   comps.sort((a, b) => b.tileCount - a.tileCount || a.start - b.start);
   const island1Verts = comps[0]?.vertCount ?? 0;
+  const top4Verts = comps.slice(0, 4).reduce((acc, c) => acc + c.vertCount, 0);
 
   const landVerts = allLandVerts.size;
-  const minSetup = draft.layout.includes('Extended') || draft.layout === 'Extended' ? 45 : 29;
-  const setupCap = seafaring && island1Verts >= minSetup ? island1Verts : landVerts;
+  const minSetup = isExtendedLayout(draft.layout) ? 45 : 29;
+  const setupCap = isFourIslandsLayout(draft.layout)
+    ? top4Verts >= minSetup
+      ? top4Verts
+      : landVerts
+    : seafaring && island1Verts >= minSetup
+      ? island1Verts
+      : landVerts;
   if ((!seafaring && landTiles < 2) || landTiles + seaTiles < 2 || setupCap < minSetup) {
     errors.push(`初始可建村交叉点不足，请增加陆地地块（当前 ${setupCap}/${minSetup}）`);
   }
@@ -1012,6 +1036,483 @@ function buildIndustrialPreset(layout: BoardLayout, topo: Topology, seed?: numbe
   return balanced;
 }
 
+/**
+ * Ensures a generated preset `DraftMap` has all five basic resources, at least one
+ * Desert, safe Gold numbers (`4/5/9/10`), zero adjacent red `6/8` numbers, and
+ * passes `validateDraftMap` cleanly on every `BoardLayout`.
+ */
+function finalizePresetDraft(
+  draft: DraftMap,
+  layout: BoardLayout,
+  topo: Topology,
+  seed?: number,
+): DraftMap {
+  const numTiles = topo.tilePos.length / 2;
+  const landIndices = Array.from({ length: numTiles }, (_, t) => t).filter((t) =>
+    isLandTerrain(draft.terrain[t]),
+  );
+  if (landIndices.length < 6) return createDefaultDraft(layout, seed);
+
+  if (!landIndices.some((t) => draft.terrain[t] === 'Desert')) {
+    const pick = landIndices.find((t) => draft.terrain[t] !== 'Gold') ?? landIndices[0];
+    draft.terrain[pick] = 'Desert';
+    draft.numbers[pick] = 0;
+  }
+
+  const requiredTerrains: Terrain[] = ['Forest', 'Hills', 'Pasture', 'Fields', 'Mountains'];
+  for (const req of requiredTerrains) {
+    if (landIndices.some((t) => draft.terrain[t] === req)) continue;
+    const freq = new Map<Terrain, number[]>();
+    for (const t of landIndices) {
+      const ter = draft.terrain[t];
+      if (ter === 'Desert' || ter === 'Gold') continue;
+      const arr = freq.get(ter) ?? [];
+      arr.push(t);
+      freq.set(ter, arr);
+    }
+    let donorList: number[] | undefined;
+    for (const arr of freq.values()) {
+      if (arr.length >= 2 && (!donorList || arr.length > donorList.length)) {
+        donorList = arr;
+      }
+    }
+    const donor = donorList ? donorList[donorList.length - 1] : undefined;
+    if (donor !== undefined) {
+      draft.terrain[donor] = req;
+    }
+  }
+
+  for (let t = 0; t < numTiles; t++) {
+    draft.numbers[t] = isProducingTerrain(draft.terrain[t]) ? (draft.numbers[t] || 5) : 0;
+  }
+
+  let balanced = autoBalanceNumbers(draft, topo, seed);
+  const neighbors = tileNeighbors(topo);
+  const goldTiles = landIndices.filter((t) => balanced.terrain[t] === 'Gold');
+  const goldPref = [5, 9, 4, 10, 3, 11];
+  goldTiles.forEach((gt, idx) => {
+    const cur = balanced.numbers[gt];
+    if (GOLD_SAFE_NUMBERS.includes(cur)) return;
+    const want = goldPref[idx % goldPref.length];
+    const swapper = landIndices.find(
+      (i) =>
+        balanced.terrain[i] !== 'Gold' &&
+        isProducingTerrain(balanced.terrain[i]) &&
+        balanced.numbers[i] === want,
+    );
+    if (swapper !== undefined) {
+      [balanced.numbers[gt], balanced.numbers[swapper]] = [
+        balanced.numbers[swapper],
+        balanced.numbers[gt],
+      ];
+    } else {
+      balanced.numbers[gt] = want;
+    }
+  });
+  if (countRedAdjacent(balanced.numbers, neighbors) > 0) {
+    balanced = autoBalanceNumbers(balanced, topo, (seed ?? 17) + 53);
+  }
+  const check = validateDraftMap(balanced, topo);
+  return check.ok ? balanced : createDefaultDraft(layout, seed);
+}
+
+function buildTreasureAtollPreset(layout: BoardLayout, topo: Topology, seed?: number): DraftMap {
+  const draft = createDefaultDraft(layout, seed);
+  const numTiles = topo.tilePos.length / 2;
+  const centers = tileCentersWorld(topo);
+  const neighbors = tileNeighbors(topo);
+  const rand = mulberry32((seed ?? 202611) ^ 0x51a7011);
+
+  const cx = centers.reduce((s, p) => s + p[0], 0) / Math.max(1, numTiles);
+  const cy = centers.reduce((s, p) => s + p[1], 0) / Math.max(1, numTiles);
+  const dists = centers.map(([x, y]) => Math.hypot(x - cx, y - cy));
+
+  if (!isSeafaringLayout(layout)) {
+    // All-land layouts: outer mountain/forest/hills ring sheltering a lush central Gold & Fields valley.
+    const byDist = Array.from({ length: numTiles }, (_, t) => t).sort((a, b) => dists[a] - dists[b]);
+    const goldCount = isExtendedLayout(layout) ? 3 : 2;
+    const valleyCount = isExtendedLayout(layout) ? 9 : 6;
+    const outerCycle: Terrain[] = ['Mountains', 'Forest', 'Hills', 'Forest', 'Mountains', 'Pasture', 'Hills', 'Forest'];
+    const shift = Math.floor(rand() * outerCycle.length);
+
+    byDist.forEach((t, rank) => {
+      if (rank < goldCount) {
+        draft.terrain[t] = 'Gold';
+      } else if (rank < valleyCount) {
+        draft.terrain[t] = rank % 2 === 0 ? 'Fields' : 'Pasture';
+      } else {
+        draft.terrain[t] = outerCycle[(rank + shift) % outerCycle.length];
+      }
+    });
+    const rimIdx = byDist[byDist.length - 1];
+    draft.terrain[rimIdx] = 'Desert';
+    return finalizePresetDraft(draft, layout, topo, seed);
+  }
+
+  if (isFogLayout(layout)) {
+    // Fog layouts: preserve fog & sea buffer, hollowing an emerald lagoon cove inside the western atoll.
+    const knownLand = Array.from({ length: numTiles }, (_, t) => t).filter((t) =>
+      isLandTerrain(draft.terrain[t]),
+    );
+    const lcx = knownLand.reduce((s, t) => s + centers[t][0], 0) / Math.max(1, knownLand.length);
+    const lcy = knownLand.reduce((s, t) => s + centers[t][1], 0) / Math.max(1, knownLand.length);
+    const sorted = [...knownLand].sort(
+      (a, b) =>
+        Math.hypot(centers[a][0] - lcx, centers[a][1] - lcy) -
+        Math.hypot(centers[b][0] - lcx, centers[b][1] - lcy),
+    );
+    const lagoonCount = isExtendedLayout(layout) ? 2 : 1;
+    for (let i = 0; i < lagoonCount && i < sorted.length; i++) {
+      draft.terrain[sorted[i]] = 'Sea';
+    }
+    const goldCount = isExtendedLayout(layout) ? 3 : 2;
+    for (let i = lagoonCount; i < lagoonCount + goldCount && i < sorted.length; i++) {
+      draft.terrain[sorted[i]] = 'Gold';
+    }
+    const ringCycle: Terrain[] = ['Forest', 'Fields', 'Pasture', 'Hills', 'Mountains'];
+    const shift = Math.floor(rand() * ringCycle.length);
+    sorted.slice(lagoonCount + goldCount).forEach((t, i) => {
+      draft.terrain[t] = i === 0 ? 'Desert' : ringCycle[(i + shift) % ringCycle.length];
+    });
+    return finalizePresetDraft(draft, layout, topo, seed);
+  }
+
+  // Seafaring non-Fog: outer ring of islands encircling an emerald inner lagoon & central Gold reef!
+  const byDist = Array.from({ length: numTiles }, (_, t) => t).sort((a, b) => dists[a] - dists[b]);
+  const coreCount = isExtendedLayout(layout) ? 2 : 1;
+  const coreSet = new Set(byDist.slice(0, coreCount));
+  const lagoonSet = new Set<number>();
+  for (const ct of coreSet) {
+    for (const nb of neighbors[ct]) {
+      if (!coreSet.has(nb)) lagoonSet.add(nb);
+    }
+  }
+  // Keep at least a few extra inner sea tiles if needed while preserving outer atoll ring capacity.
+  const maxSea = isExtendedLayout(layout) ? 16 : 11;
+  for (const t of byDist) {
+    if (coreSet.has(t) || lagoonSet.has(t)) continue;
+    if (lagoonSet.size < maxSea && dists[t] < 2.25) {
+      lagoonSet.add(t);
+    }
+  }
+
+  const atollCycle: Terrain[] = [
+    'Forest',
+    'Fields',
+    'Pasture',
+    'Hills',
+    'Mountains',
+    'Fields',
+    'Forest',
+    'Pasture',
+    'Mountains',
+    'Hills',
+  ];
+  const shift = Math.floor(rand() * atollCycle.length);
+  let ringIdx = 0;
+  for (let t = 0; t < numTiles; t++) {
+    if (coreSet.has(t)) {
+      draft.terrain[t] = 'Gold';
+    } else if (lagoonSet.has(t)) {
+      draft.terrain[t] = 'Sea';
+    } else {
+      draft.terrain[t] = atollCycle[(ringIdx++ + shift) % atollCycle.length];
+    }
+  }
+  const outerLand = byDist.filter((t) => !coreSet.has(t) && !lagoonSet.has(t));
+  if (outerLand.length >= 4) {
+    draft.terrain[outerLand[outerLand.length - 1]] = 'Desert';
+    draft.terrain[outerLand[0]] = 'Gold';
+  }
+  return finalizePresetDraft(draft, layout, topo, seed);
+}
+
+function buildFourRealmsPreset(layout: BoardLayout, topo: Topology, seed?: number): DraftMap {
+  const draft = createDefaultDraft(layout, seed);
+  const numTiles = topo.tilePos.length / 2;
+  const centers = tileCentersWorld(topo);
+  const rand = mulberry32((seed ?? 202612) ^ 0x4ea1b5);
+
+  if (isFourIslandsLayout(layout)) {
+    // Native FourIslands / FourIslandsExtended: assign balanced quadrant rings + strait-mouth Gold outposts!
+    const quadCycle: Terrain[] = ['Forest', 'Fields', 'Pasture', 'Hills', 'Mountains', 'Fields', 'Forest'];
+    const shift = Math.floor(rand() * quadCycle.length);
+    const quads: number[][] = [[], [], [], []];
+    const centerReef: number[] = [];
+    for (let t = 0; t < numTiles; t++) {
+      if (draft.terrain[t] === 'Sea') continue;
+      const [x, y] = centers[t];
+      if (Math.abs(y) < 0.25) {
+        centerReef.push(t);
+      } else {
+        const qi = (y > 0 ? 2 : 0) + (x > 0 ? 1 : 0);
+        quads[qi].push(t);
+      }
+    }
+    quads.forEach((qTiles, qi) => {
+      qTiles.sort((a, b) => Math.hypot(...centers[a]) - Math.hypot(...centers[b]));
+      qTiles.forEach((t, idx) => {
+        if (idx === 0 && qi % 2 === 0) {
+          draft.terrain[t] = 'Gold';
+        } else if (idx === qTiles.length - 1 && qi === 1) {
+          draft.terrain[t] = 'Desert';
+        } else if (isExtendedLayout(layout) && idx === qTiles.length - 1 && qi === 2) {
+          draft.terrain[t] = 'Desert';
+        } else {
+          draft.terrain[t] = quadCycle[(idx + qi + shift) % quadCycle.length];
+        }
+      });
+    });
+    for (const rt of centerReef) draft.terrain[rt] = 'Gold';
+    return finalizePresetDraft(draft, layout, topo, seed);
+  }
+
+  if (!isSeafaringLayout(layout)) {
+    // All-land layouts: central Desert crossroads + Gold/Fields cross avenues + 4 symmetric resource realms.
+    const quadCycle: Terrain[] = ['Forest', 'Hills', 'Pasture', 'Mountains', 'Fields'];
+    const shift = Math.floor(rand() * quadCycle.length);
+    let bestCenter = 0;
+    let bestD = Infinity;
+    for (let t = 0; t < numTiles; t++) {
+      const d = Math.hypot(centers[t][0], centers[t][1]);
+      if (d < bestD) {
+        bestD = d;
+        bestCenter = t;
+      }
+    }
+    for (let t = 0; t < numTiles; t++) {
+      const [x, y] = centers[t];
+      if (t === bestCenter) {
+        draft.terrain[t] = 'Desert';
+      } else if (Math.abs(x) < 0.5 && Math.abs(y) < 1.8) {
+        draft.terrain[t] = 'Gold';
+      } else if (Math.abs(y) < 0.45) {
+        draft.terrain[t] = Math.abs(x) < 1.9 ? 'Fields' : 'Mountains';
+      } else {
+        const qi = (y > 0 ? 2 : 0) + (x > 0 ? 1 : 0);
+        draft.terrain[t] = quadCycle[(t + qi + shift) % quadCycle.length];
+      }
+    }
+    return finalizePresetDraft(draft, layout, topo, seed);
+  }
+
+  if (isFogLayout(layout)) {
+    return buildTwinIslandsPreset(layout, topo, (seed ?? 2026) ^ 0x4411);
+  }
+
+  // Archipelago / ArchipelagoExtended: carve an E-W + N-S cross strait into 4 island realms!
+  const quadCycle: Terrain[] = ['Forest', 'Fields', 'Pasture', 'Hills', 'Mountains', 'Fields'];
+  const shift = Math.floor(rand() * quadCycle.length);
+  const landQuads: number[][] = [[], [], [], []];
+  for (let t = 0; t < numTiles; t++) {
+    const lx = topo.tilePos[2 * t];
+    const ly = topo.tilePos[2 * t + 1];
+    const inVertStrait = (lx & 1) === 0 ? lx === 0 : lx === 1;
+    const inHorizStrait = ly === 0;
+    if (inVertStrait || inHorizStrait) {
+      draft.terrain[t] = 'Sea';
+    } else {
+      const qi = (ly > 0 ? 2 : 0) + (lx > 0 ? 1 : 0);
+      landQuads[qi].push(t);
+    }
+  }
+  landQuads.forEach((qTiles, qi) => {
+    qTiles.sort((a, b) => Math.hypot(...centers[a]) - Math.hypot(...centers[b]));
+    qTiles.forEach((t, idx) => {
+      if (idx === 0 && (qi === 0 || qi === 3)) {
+        draft.terrain[t] = 'Gold';
+      } else if (idx === qTiles.length - 1 && qi === 2) {
+        draft.terrain[t] = 'Desert';
+      } else {
+        draft.terrain[t] = quadCycle[(idx + qi + shift) % quadCycle.length];
+      }
+    });
+  });
+  return finalizePresetDraft(draft, layout, topo, seed);
+}
+
+function buildGrandCanalPreset(layout: BoardLayout, topo: Topology, seed?: number): DraftMap {
+  const draft = createDefaultDraft(layout, seed);
+  const numTiles = topo.tilePos.length / 2;
+  const centers = tileCentersWorld(topo);
+  const neighbors = tileNeighbors(topo);
+  const rand = mulberry32((seed ?? 202613) ^ 0xca4a1);
+
+  if (!isSeafaringLayout(layout)) {
+    // Land layouts: golden trade corridor slicing N-to-S between fertile West & East realms.
+    const westCycle: Terrain[] = ['Forest', 'Hills', 'Mountains', 'Fields', 'Pasture'];
+    const eastCycle: Terrain[] = ['Pasture', 'Fields', 'Mountains', 'Forest', 'Hills'];
+    const shift = Math.floor(rand() * 5);
+    const canalTiles: number[] = [];
+    for (let t = 0; t < numTiles; t++) {
+      const [x, y] = centers[t];
+      const offset = x - 0.22 * y;
+      if (Math.abs(offset) < 0.56) {
+        canalTiles.push(t);
+      } else if (offset < 0) {
+        draft.terrain[t] = westCycle[(t + shift) % westCycle.length];
+      } else {
+        draft.terrain[t] = eastCycle[(t + shift) % eastCycle.length];
+      }
+    }
+    canalTiles.sort((a, b) => centers[a][1] - centers[b][1]);
+    canalTiles.forEach((t, idx) => {
+      if (idx === 0) draft.terrain[t] = 'Desert';
+      else if (idx === 1 || idx === canalTiles.length - 1) draft.terrain[t] = 'Gold';
+      else draft.terrain[t] = idx % 2 === 0 ? 'Fields' : 'Mountains';
+    });
+    return finalizePresetDraft(draft, layout, topo, seed);
+  }
+
+  if (isFogLayout(layout)) {
+    // Fog layouts: pierce an inland canal bay into the western mainland flanked by Gold merchant ports.
+    const knownLand = Array.from({ length: numTiles }, (_, t) => t).filter((t) =>
+      isLandTerrain(draft.terrain[t]),
+    );
+    for (const t of knownLand) {
+      const lx = topo.tilePos[2 * t];
+      const ly = topo.tilePos[2 * t + 1];
+      if (ly === 0 && lx >= -3) {
+        draft.terrain[t] = 'Sea';
+      }
+    }
+    const remLand = Array.from({ length: numTiles }, (_, t) => t).filter((t) =>
+      isLandTerrain(draft.terrain[t]),
+    );
+    const seaSet = new Set(
+      Array.from({ length: numTiles }, (_, t) => t).filter((t) => draft.terrain[t] === 'Sea'),
+    );
+    const canalBanks = remLand.filter(
+      (t) => Math.abs(topo.tilePos[2 * t + 1]) === 3 && neighbors[t].some((nb) => seaSet.has(nb)),
+    );
+    const cycle: Terrain[] = ['Forest', 'Fields', 'Pasture', 'Hills', 'Mountains'];
+    const shift = Math.floor(rand() * cycle.length);
+    remLand.forEach((t, idx) => {
+      draft.terrain[t] = idx === remLand.length - 1 ? 'Desert' : cycle[(idx + shift) % cycle.length];
+    });
+    canalBanks.slice(0, isExtendedLayout(layout) ? 3 : 2).forEach((t) => {
+      if (draft.terrain[t] !== 'Desert') draft.terrain[t] = 'Gold';
+    });
+    return finalizePresetDraft(draft, layout, topo, seed);
+  }
+
+  // Seafaring non-Fog: 1-hex diagonal Grand Canal connecting North & South seas between two continents!
+  const byRow = new Map<number, number[]>();
+  for (let t = 0; t < numTiles; t++) {
+    const ly = topo.tilePos[2 * t + 1];
+    const row = byRow.get(ly) ?? [];
+    row.push(t);
+    byRow.set(ly, row);
+  }
+  const canalSet = new Set<number>();
+  const sortedRows = [...byRow.keys()].sort((a, b) => a - b);
+  sortedRows.forEach((ly) => {
+    const row = byRow.get(ly)!.sort((a, b) => topo.tilePos[2 * a] - topo.tilePos[2 * b]);
+    const targetX = ly * 0.18;
+    let best = row[Math.floor(row.length / 2)];
+    let bestDx = Infinity;
+    for (const t of row) {
+      const dx = Math.abs(centers[t][0] - targetX);
+      if (dx < bestDx) {
+        bestDx = dx;
+        best = t;
+      }
+    }
+    canalSet.add(best);
+    if (isExtendedLayout(layout) && Math.abs(ly) <= 3) {
+      const idx = row.indexOf(best);
+      if (idx + 1 < row.length && row.length >= 6) canalSet.add(row[idx + 1]);
+    }
+  });
+
+  const cycle: Terrain[] = ['Forest', 'Fields', 'Mountains', 'Pasture', 'Hills', 'Fields', 'Forest', 'Pasture'];
+  const shift = Math.floor(rand() * cycle.length);
+  for (let t = 0; t < numTiles; t++) {
+    if (canalSet.has(t)) {
+      draft.terrain[t] = 'Sea';
+    } else {
+      const sideOffset = centers[t][0] < 0 ? 0 : 3;
+      draft.terrain[t] = cycle[(t + sideOffset + shift) % cycle.length];
+    }
+  }
+
+  const bankCandidates = Array.from({ length: numTiles }, (_, t) => t).filter(
+    (t) => !canalSet.has(t) && neighbors[t].some((nb) => canalSet.has(nb)),
+  );
+  const farLand = Array.from({ length: numTiles }, (_, t) => t).filter(
+    (t) => !canalSet.has(t) && !bankCandidates.includes(t),
+  );
+  if (farLand.length > 0) {
+    draft.terrain[farLand[0]] = 'Desert';
+    if (isExtendedLayout(layout) && farLand.length > 1) {
+      draft.terrain[farLand[farLand.length - 1]] = 'Desert';
+    }
+  }
+  const goldBanks = isExtendedLayout(layout) ? 3 : 2;
+  for (let i = 0; i < goldBanks && i < bankCandidates.length; i++) {
+    const pick = bankCandidates[Math.floor((i * bankCandidates.length) / goldBanks)];
+    draft.terrain[pick] = 'Gold';
+  }
+  return finalizePresetDraft(draft, layout, topo, seed);
+}
+
+function buildDragonRidgePreset(layout: BoardLayout, topo: Topology, seed?: number): DraftMap {
+  const draft = createDefaultDraft(layout, seed);
+  const numTiles = topo.tilePos.length / 2;
+  const centers = tileCentersWorld(topo);
+  const rand = mulberry32((seed ?? 202614) ^ 0xd8a904);
+
+  const landIndices = Array.from({ length: numTiles }, (_, t) => t).filter((t) =>
+    isLandTerrain(draft.terrain[t]),
+  );
+  const lcx = landIndices.reduce((s, t) => s + centers[t][0], 0) / Math.max(1, landIndices.length);
+  const lcy = landIndices.reduce((s, t) => s + centers[t][1], 0) / Math.max(1, landIndices.length);
+
+  // Diagonal NW -> SE Dragon Ridge distance across land tiles
+  const ridgeDist = (t: number) => {
+    const dx = centers[t][0] - lcx;
+    const dy = centers[t][1] - lcy;
+    return Math.abs(dx * 0.68 - dy * 0.73);
+  };
+
+  const sortedByRidge = [...landIndices].sort((a, b) => ridgeDist(a) - ridgeDist(b));
+  const spineLen = Math.max(4, Math.min(landIndices.length - 6, Math.round(landIndices.length * 0.34)));
+  const spineSet = new Set(sortedByRidge.slice(0, spineLen));
+  const spineOrdered = [...spineSet].sort(
+    (a, b) => centers[a][0] + centers[a][1] - (centers[b][0] + centers[b][1]),
+  );
+
+  const goldTarget = isExtendedLayout(layout) ? 3 : 2;
+  spineOrdered.forEach((t, idx) => {
+    if (idx === Math.floor(spineOrdered.length / 2)) {
+      draft.terrain[t] = 'Desert';
+    } else if (idx < goldTarget) {
+      draft.terrain[t] = 'Gold';
+    } else {
+      draft.terrain[t] = 'Mountains';
+    }
+  });
+
+  const valleyCycle: Terrain[] = [
+    'Fields',
+    'Forest',
+    'Pasture',
+    'Hills',
+    'Fields',
+    'Forest',
+    'Pasture',
+    'Hills',
+  ];
+  const shift = Math.floor(rand() * valleyCycle.length);
+  let vIdx = 0;
+  for (const t of landIndices) {
+    if (spineSet.has(t)) continue;
+    draft.terrain[t] = valleyCycle[(vIdx++ + shift) % valleyCycle.length];
+  }
+
+  return finalizePresetDraft(draft, layout, topo, seed);
+}
+
 export const MAP_PRESETS: readonly MapPreset[] = [
   {
     id: 'standard',
@@ -1036,5 +1537,29 @@ export const MAP_PRESETS: readonly MapPreset[] = [
     name: '富矿工业岛',
     description: '丰沛山脉矿石与肥沃麦田，专为快速起城与「城邦与铁卫」打造',
     build: buildIndustrialPreset,
+  },
+  {
+    id: 'treasure-atoll',
+    name: '藏宝环礁 · 翡翠内海',
+    description: '航海盘形成外环群岛拱卫中央金矿与内海潟湖；陆地盘形成外环山林拱卫中央富饶金谷',
+    build: buildTreasureAtollPreset,
+  },
+  {
+    id: 'four-realms',
+    name: '四洲争霸 · 十字海峡',
+    description: '四象限割据对称资源圈，十字水道交汇处争夺金矿哨站',
+    build: buildFourRealmsPreset,
+  },
+  {
+    id: 'grand-canal',
+    name: '双陆大运河 · 黄金商道',
+    description: '东西丰饶大陆由黄金运河/窄海峡贯通，港口与桥位兵家必争',
+    build: buildGrandCanalPreset,
+  },
+  {
+    id: 'dragon-ridge',
+    name: '龙脊矿脉 · 富饶山谷',
+    description: '横贯版图的雪顶山脉与金矿脊梁，两侧环抱高产麦田与林牧河谷',
+    build: buildDragonRidgePreset,
   },
 ];

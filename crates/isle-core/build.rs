@@ -99,7 +99,29 @@ const FOG_ISLANDS_EXTENDED_ROWS: &[&str] = &[
     "M M M . ? ? ?",
 ];
 
-const SPECS: [Spec; 6] = [
+/// Four islands (2–4 players): four balanced 5-tile main islands (`a..d`)
+/// separated by a cross-shaped strait (`~` pirate in the centre), 34 tiles.
+const FOUR_ISLANDS_ROWS: &[&str] = &[
+    "  a a . . b b",
+    " a a a . b b b",
+    ". . . ~ . . . .",
+    " c c c . d d d",
+    "  c c . . d d",
+];
+
+/// Extended four islands (5–6 players): four 7-tile main islands (`a..d`)
+/// around a cross strait and a 2-tile central golden reef (`e`), 46 tiles.
+const FOUR_ISLANDS_EXTENDED_ROWS: &[&str] = &[
+    "a a a . b b b",
+    " a a . . b b",
+    "a a . . . b b",
+    " . ~ e e . .",
+    "c c . . . d d",
+    " c c . . d d",
+    "c c c . d d d",
+];
+
+const SPECS: [Spec; 8] = [
     // Gaps of 3, 3, 4 coastal edges, repeated three times.
     Spec {
         name: "BASE",
@@ -177,6 +199,42 @@ const SPECS: [Spec; 6] = [
             (26, 4),
             (13, 4),
             (7, 4),
+        ]),
+    },
+    // Ten symmetric harbors across the four main islands (3, 2, 2, 3).
+    Spec {
+        name: "FOUR_ISLANDS",
+        shape: Shape::Map(FOUR_ISLANDS_ROWS),
+        harbors: Harbors::Sides(&[
+            (0, 0),
+            (6, 4),
+            (8, 1),
+            (5, 5),
+            (11, 2),
+            (22, 5),
+            (28, 2),
+            (25, 4),
+            (27, 1),
+            (33, 3),
+        ]),
+    },
+    // Twelve symmetric harbors across the four extended islands (3 per island).
+    Spec {
+        name: "FOUR_ISLANDS_EXTENDED",
+        shape: Shape::Map(FOUR_ISLANDS_EXTENDED_ROWS),
+        harbors: Harbors::Sides(&[
+            (1, 0),
+            (13, 4),
+            (8, 1),
+            (5, 5),
+            (19, 1),
+            (11, 4),
+            (40, 2),
+            (26, 4),
+            (34, 1),
+            (44, 3),
+            (32, 1),
+            (37, 4),
         ]),
     },
 ];
@@ -500,7 +558,10 @@ fn check_islands(
         }
     }
     let letters: BTreeSet<u8> = land.iter().map(|&t| chars[t]).collect();
-    assert!(letters.contains(&b'M'), "{name}: no home island");
+    assert!(
+        letters.contains(&b'M') || letters.contains(&b'a'),
+        "{name}: no home island"
+    );
     for &letter in &letters {
         let group: Vec<usize> = land
             .iter()

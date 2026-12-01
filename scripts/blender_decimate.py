@@ -411,6 +411,14 @@ MATERIAL_PALETTE = {
     "Mat_Ore_SlateDark": ("#3b4452", "#282f3a", 0.44, 0.42, "#000000", 0.0),
     "Mat_Ore_Silver": ("#d8e2ee", "#a6b4c6", 0.18, 0.92, "#000000", 0.0),
     "Mat_Ore_Sapphire3D": ("#1e62d0", "#103c8a", 0.09, 0.24, "#000000", 0.0),
+    "Mat_Sea_Epoxy_Ocean": ("#ffffff", "#ffffff", 0.14, 0.04, "#000000", 0.0),
+    "Mat_Sea_Seabed": ("#ffffff", "#ffffff", 0.84, 0.00, "#000000", 0.0),
+    "Mat_Ruby_Core": ("#ff2b4a", "#d90b28", 0.08, 0.05, "#ff1a3c", 3.4),
+    "Mat_Dragon_Ember": ("#ff4814", "#b81404", 0.22, 0.00, "#ff2a00", 3.8),
+    "Mat_Coal_Bed": ("#8f2408", "#3d0c02", 0.85, 0.00, "#ff3300", 2.8),
+    "Mat_Fire_Spark": ("#ffd866", "#ff8418", 0.15, 0.00, "#ffa424", 6.5),
+    "Mat_Siege_Flame_Out": ("#ff6e14", "#ff3800", 0.20, 0.00, "#ff5508", 5.2),
+    "Mat_Siege_Flame_In": ("#fff494", "#ffc838", 0.12, 0.00, "#ffbe18", 8.5),
 }
 
 GLOW_MATERIALS = {
@@ -468,6 +476,7 @@ GLOW_MATERIALS = {
     "Mat_Fire_Spark",
     "Mat_Siege_Flame_Out",
     "Mat_Siege_Flame_In",
+    "Mat_Ruby_Core",
 }
 
 COOL_GLOW_MATERIALS = {
@@ -494,6 +503,9 @@ FINE_DETAIL_ASSETS = {
     "Prop_ResourceBundles",
     "Prop_KnightBanner",
     "Prop_DiceSet",
+    "Prop_BoardFrame",
+    "Prop_NumberTokens",
+    "Prop_TabletopRitual",
 }
 
 VEIL_MATERIALS = {
@@ -603,9 +615,13 @@ def resolve_material_spec(mat):
     if mat.node_tree:
         for nd in mat.node_tree.nodes:
             if nd.type == 'BSDF_PRINCIPLED':
-                raw_bc = tuple(nd.inputs["Base Color"].default_value[:3])
-                if any(abs(x - 1.0) > 1e-3 for x in raw_bc):
-                    bc = raw_bc
+                bc_in = nd.inputs["Base Color"]
+                if bc_in.is_linked:
+                    bc = (1.0, 1.0, 1.0)
+                else:
+                    raw_bc = tuple(bc_in.default_value[:3])
+                    if any(abs(x - 1.0) > 1e-3 for x in raw_bc):
+                        bc = raw_bc
                 rough = float(nd.inputs["Roughness"].default_value)
                 metal = float(nd.inputs["Metallic"].default_value)
                 if "Emission Color" in nd.inputs:
@@ -792,6 +808,8 @@ AUTHORED_RGBA_MATERIALS = {
     "Mat_Alpine_Massif",
     "Mat_Fog_Veil",
     "Mat_Sea_Spindrift",
+    "Mat_Sea_Epoxy_Ocean",
+    "Mat_Sea_Seabed",
     "Mat_Beacon_Beam",
     "Mat_Holy_Veil",
 }
@@ -1166,7 +1184,7 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     r = min(1.0, (sr ** 0.86) * top_lift)
                     g = min(1.0, (sg ** 0.86) * top_lift)
                     b = min(1.0, (sb ** 0.86) * top_lift)
-                elif key in ("Mat_Cascade_Water", "Mat_Creek_Water"):
+                elif key in ("Mat_Cascade_Water", "Mat_Creek_Water", "Mat_Sea_Epoxy_Ocean"):
                     sheen = 0.98 + 0.10 * max(0.0, fnz)
                     r = min(1.0, sr * sheen)
                     g = min(1.0, sg * sheen)
@@ -1392,7 +1410,27 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         oar_mounts = []
         fore_flag_meshes = []
         fore_flag_pivot_bl = None
+        sea_buoy_meshes = []
+        sea_buoy_pivot_bl = None
         multi_children = []
+        prefix_group_buckets = {}
+
+        PREFIX_GROUP_SPECS = {
+            "Prop_BoardFrame": [
+                ("Frame_CompassNeedle", "needle", (-0.05, 0.16)),
+                ("Frame_Compass", "compass", (-0.12, 0.24)),
+                ("Frame_Straight", "straight", (-0.12, 0.24)),
+                ("Frame_Joint", "joint", (-0.12, 0.24)),
+            ],
+            "Prop_NumberTokens": [
+                ("Token_Standard", "std", (0.0, 0.08)),
+                ("Token_HighProb", "high", (0.0, 0.08)),
+            ],
+            "Prop_TabletopRitual": [
+                ("Ritual_DiceTray", "tray", (0.0, 0.16)),
+                ("Ritual_RaidBuoy", "buoy", (-0.08, 0.55)),
+            ],
+        }
 
         if name in ("Prop_Harbor", "Prop_PirateLair", "Piece_BarbarianShip", "Prop_KnightBanner"):
             rig_map = {
@@ -1474,6 +1512,18 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 continue
             if name == "Prop_ResourceBundles" and oname.split(".")[0] in RES_SUFFIX_MAP:
                 multi_children.append((RES_SUFFIX_MAP[oname.split(".")[0]], o, (0.0, 0.22)))
+                continue
+            if name in PREFIX_GROUP_SPECS:
+                matched_spec = None
+                for pfx, sfx, dzb in PREFIX_GROUP_SPECS[name]:
+                    if oname.startswith(pfx):
+                        matched_spec = (pfx, sfx, dzb)
+                        break
+                if matched_spec is not None:
+                    prefix_group_buckets.setdefault(matched_spec, []).append(o)
+                    continue
+            if name == "Tile_Sea" and oname.startswith("Sea_Buoy"):
+                sea_buoy_meshes.append(o)
                 continue
             if name == "Piece_BarbarianShip":
                 if oname.startswith("BarbShip_WarPennant"):
@@ -1594,6 +1644,18 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 continue
             all_meshes.append(o)
 
+        sea_buoy_inv_mat = None
+        if name == "Tile_Sea" and sea_buoy_meshes:
+            buoy_rig = (
+                bpy.data.objects.get("Sea_Buoy_Rig")
+                or bpy.data.objects.get("Sea_Buoy")
+                or bpy.data.objects.get("Sea_Buoy_Body")
+                or sea_buoy_meshes[0]
+            )
+            sea_buoy_pivot_bl = buoy_rig.matrix_world.to_translation().copy()
+            sea_buoy_inv_mat = buoy_rig.matrix_world.inverted()
+
+        prefix_group_objs = [o for grp in prefix_group_buckets.values() for o in grp]
         tracked_objs = (
             all_meshes
             + flag_meshes
@@ -1608,6 +1670,8 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             + fish_gold_meshes
             + fish_silver_meshes
             + oar_meshes
+            + sea_buoy_meshes
+            + prefix_group_objs
             + [mc[1] for mc in multi_children]
         )
         raw_tris = 0
@@ -1683,6 +1747,11 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             if oar_meshes and oar_inv_mat is not None
             else {}
         )
+        sea_buoy_slices = (
+            extract_bmesh_slices_from_objects(sea_buoy_meshes, root_inv_matrix=sea_buoy_inv_mat)
+            if sea_buoy_meshes and sea_buoy_inv_mat is not None
+            else {}
+        )
 
         is_fine = name in FINE_DETAIL_ASSETS
         high_poly = raw_tris > int(target_tris * 1.6)
@@ -1699,6 +1768,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         fish_gold_counts = preclean_and_count_tris(fish_gold_slices, high_poly, fine_detail=True)
         fish_silver_counts = preclean_and_count_tris(fish_silver_slices, high_poly, fine_detail=True)
         oar_counts = preclean_and_count_tris(oar_slices, high_poly, fine_detail=True)
+        sea_buoy_counts = preclean_and_count_tris(sea_buoy_slices, high_poly, fine_detail=True)
 
         # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
         rotor_cap = 1050 if name == "Tile_Fog" else 560
@@ -1728,6 +1798,8 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             sub_budget += min(420, sum(fish_silver_counts.values()))
         if oar_counts:
             sub_budget += min(180, sum(oar_counts.values()))
+        if sea_buoy_counts:
+            sub_budget += min(380, sum(sea_buoy_counts.values()))
 
         main_budget = max(600, target_tris - sub_budget)
 
@@ -1764,6 +1836,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         fish_gold_baked = bake_group(fish_gold_slices, fish_gold_counts, 420, z_b=(-0.05, 0.05), fd=True) if fish_gold_counts else None
         fish_silver_baked = bake_group(fish_silver_slices, fish_silver_counts, 420, z_b=(-0.05, 0.05), fd=True) if fish_silver_counts else None
         oar_baked = bake_group(oar_slices, oar_counts, 180, z_b=(-0.02, 0.02), fd=True) if oar_counts else None
+        sea_buoy_baked = bake_group(sea_buoy_slices, sea_buoy_counts, 380, fd=True) if sea_buoy_counts else None
 
         multi_baked = []
         if multi_children:
@@ -1771,7 +1844,42 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             for suffix_tag, child_obj, child_zb in multi_children:
                 ch_slices = extract_bmesh_slices_from_objects([child_obj], root_inv_matrix=child_obj.matrix_world.inverted())
                 ch_counts = preclean_and_count_tris(ch_slices, True, fine_detail=True)
-                multi_baked.append((suffix_tag, bake_group(ch_slices, ch_counts, per_child_budget, z_b=child_zb, fd=True)))
+                multi_baked.append((suffix_tag, bake_group(ch_slices, ch_counts, per_child_budget, z_b=child_zb, fd=True), None))
+
+        if prefix_group_buckets:
+            compass_anchor = None
+            if name == "Prop_BoardFrame":
+                compass_anchor = bpy.data.objects.get("Frame_Compass")
+                if compass_anchor is None:
+                    for (pfx, _, _), gobjs in prefix_group_buckets.items():
+                        if pfx == "Frame_Compass" and gobjs:
+                            compass_anchor = gobjs[0]
+                            break
+
+            prepared_groups = []
+            for (pfx, suffix_tag, default_zb), gobjs in prefix_group_buckets.items():
+                anchor = bpy.data.objects.get(pfx) or gobjs[0]
+                inv_mat = anchor.matrix_world.inverted()
+                grp_slices = extract_bmesh_slices_from_objects(gobjs, root_inv_matrix=inv_mat)
+                grp_counts = preclean_and_count_tris(grp_slices, True, fine_detail=True)
+                local_zs = [v.co.z for _, bm_g in grp_slices.values() for v in bm_g.verts]
+                grp_zb = (min(local_zs), max(local_zs)) if local_zs else default_zb
+                grp_extras = None
+                if name == "Prop_BoardFrame" and suffix_tag == "needle" and compass_anchor is not None:
+                    rel_bl = (compass_anchor.matrix_world.inverted() @ anchor.matrix_world).to_translation()
+                    grp_extras = {
+                        "needleOffset": [round(rel_bl.x, 5), round(rel_bl.z, 5), round(-rel_bl.y, 5)]
+                    }
+                prepared_groups.append((suffix_tag, grp_slices, grp_counts, grp_zb, grp_extras))
+
+            weights_grp = [max(1.0, sum(gc.values()) ** 0.85) for _, _, gc, _, _ in prepared_groups]
+            w_total = sum(weights_grp) or 1.0
+            for (suffix_tag, grp_slices, grp_counts, grp_zb, grp_extras), wg in zip(prepared_groups, weights_grp):
+                raw_grp = sum(grp_counts.values())
+                grp_budget = min(raw_grp, max(96, int(round(target_tris * (wg / w_total)))))
+                multi_baked.append(
+                    (suffix_tag, bake_group(grp_slices, grp_counts, grp_budget, z_b=grp_zb, fd=True), grp_extras)
+                )
 
         # Clear scene objects and construct clean export hierarchy for this asset
         for o in list(bpy.data.objects):
@@ -1996,10 +2104,36 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 )
                 out_tris += t
 
-        for suffix_tag, ch_baked in multi_baked:
+        if sea_buoy_baked and sea_buoy_pivot_bl is not None:
+            buoy_piv_three = [
+                round(sea_buoy_pivot_bl.x, 5),
+                round(sea_buoy_pivot_bl.z, 5),
+                round(-sea_buoy_pivot_bl.y, 5),
+            ]
+            for role in ("static", "glow", "coolglow"):
+                if sea_buoy_baked[role]:
+                    b_obj, t = build_layer_mesh_object(
+                        f"{name}__buoy_{role}",
+                        sea_buoy_baked[role],
+                        layer_mats[role],
+                        root_empty,
+                        pivot_bl=None,
+                        extras={"pivot": buoy_piv_three},
+                    )
+                    if b_obj is not None:
+                        b_obj.location = sea_buoy_pivot_bl
+                    out_tris += t
+
+        for suffix_tag, ch_baked, ch_extras in multi_baked:
             for role, bms in ch_baked.items():
                 if bms:
-                    _, t = build_layer_mesh_object(f"{name}__{suffix_tag}_{role}", bms, layer_mats[role], root_empty)
+                    _, t = build_layer_mesh_object(
+                        f"{name}__{suffix_tag}_{role}",
+                        bms,
+                        layer_mats[role],
+                        root_empty,
+                        extras=ch_extras,
+                    )
                     out_tris += t
 
         tmp_blend = os.path.join(os.path.dirname(out_glb_path), f"_stage_{name}.blend")

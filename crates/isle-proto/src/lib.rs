@@ -392,6 +392,7 @@ mod tests {
             (isle_core::Scenario::Fishermen, true, 50..62u64),
             (isle_core::Scenario::Caravans, false, 62..74u64),
             (isle_core::Scenario::Explorers, false, 74..86u64),
+            (isle_core::Scenario::FourIslands, false, 86..96u64),
         ] {
             for seed in seeds {
                 let config = GameConfig {

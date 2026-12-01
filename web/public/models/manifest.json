@@ -4,14 +4,14 @@
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 1032132
+      "bytes": 1117256
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 986348
+      "bytes": 1185664
     }
   },
-  "totalBytes": 2018480,
+  "totalBytes": 2302920,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
@@ -83,6 +83,11 @@
       "rawTris": 42420,
       "finalTris": 6794
     },
+    "Prop_TabletopRitual": {
+      "source": "Prop_TabletopRitual.glb",
+      "rawTris": 36426,
+      "finalTris": 3657
+    },
     "Tile_Hills": {
       "source": "Tile_Hills.glb",
       "rawTris": 40724,
@@ -142,6 +147,21 @@
       "source": "Prop_FishShoal.glb",
       "rawTris": 20376,
       "finalTris": 3678
+    },
+    "Prop_BoardFrame": {
+      "source": "Prop_BoardFrame.glb",
+      "rawTris": 28128,
+      "finalTris": 3603
+    },
+    "Tile_Sea": {
+      "source": "Tile_Sea.glb",
+      "rawTris": 38784,
+      "finalTris": 3498
+    },
+    "Prop_NumberTokens": {
+      "source": "Prop_NumberTokens.glb",
+      "rawTris": 25380,
+      "finalTris": 2425
     }
   }
 }

@@ -151,6 +151,64 @@ pub const EXTENDED_FOG_HOME_NUMBER_POOL: [u8; 19] = [
 /// Extended fog islands: hidden stack of 13 number tokens for discovered land.
 pub const EXTENDED_FOG_NUMBER_POOL: [u8; 13] = [2, 3, 4, 4, 5, 6, 8, 9, 10, 10, 11, 11, 12];
 
+/// Four islands (2–4 players): regular resources across the four 5-tile main islands
+/// (besides 2 gold fields and 1 desert = 20 land tiles).
+pub const FOUR_ISLANDS_REGULAR_POOL: [Terrain; 17] = {
+    use Terrain::*;
+    [
+        Forest, Forest, Forest, Forest, Pasture, Pasture, Pasture, Fields, Fields, Fields, Fields,
+        Hills, Hills, Hills, Mountains, Mountains, Mountains,
+    ]
+};
+
+/// Four islands: number tokens for the 19 producing tiles.
+pub const FOUR_ISLANDS_NUMBER_POOL: [u8; 19] = [
+    2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 11, 12,
+];
+
+/// Harbors of Four Islands (10 slots): five generic and one special per resource.
+pub const FOUR_ISLANDS_HARBOR_POOL: [HarborKind; 10] = [
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Special(Resource::Brick),
+    HarborKind::Special(Resource::Lumber),
+    HarborKind::Special(Resource::Wool),
+    HarborKind::Special(Resource::Grain),
+    HarborKind::Special(Resource::Ore),
+];
+
+/// Extended four islands (5–6 players): regular resources across the four 7-tile
+/// main islands (besides 2 main-island gold fields, 2 deserts, and 2 central-reef
+/// gold fields = 30 land tiles).
+pub const EXTENDED_FOUR_ISLANDS_REGULAR_POOL: [Terrain; 24] = {
+    use Terrain::*;
+    [
+        Forest, Forest, Forest, Forest, Forest, Pasture, Pasture, Pasture, Pasture, Pasture,
+        Fields, Fields, Fields, Fields, Fields, Hills, Hills, Hills, Hills, Hills, Mountains,
+        Mountains, Mountains, Mountains,
+    ]
+};
+
+/// Harbors of Extended Four Islands (12 slots): six generic, one special per
+/// resource and a second wool harbor.
+pub const FOUR_ISLANDS_EXTENDED_HARBOR_POOL: [HarborKind; 12] = [
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Generic,
+    HarborKind::Special(Resource::Brick),
+    HarborKind::Special(Resource::Lumber),
+    HarborKind::Special(Resource::Wool),
+    HarborKind::Special(Resource::Wool),
+    HarborKind::Special(Resource::Grain),
+    HarborKind::Special(Resource::Ore),
+];
+
 /// Number tokens a gold field may carry: neither the likeliest (6, 8) nor
 /// the rarest (2, 12).
 pub const GOLD_NUMBERS: [u8; 6] = [3, 4, 5, 9, 10, 11];
@@ -189,7 +247,9 @@ impl BoardLayout {
             BoardLayout::Archipelago
             | BoardLayout::FogIslands
             | BoardLayout::ArchipelagoExtended
-            | BoardLayout::FogIslandsExtended => &[],
+            | BoardLayout::FogIslandsExtended
+            | BoardLayout::FourIslands
+            | BoardLayout::FourIslandsExtended => &[],
         }
     }
 
@@ -247,6 +307,20 @@ impl BoardLayout {
                 n[Terrain::Sea as usize] += map.iter().filter(|&&c| is_sea_char(c)).count() as u8;
                 n[Terrain::Fog as usize] += map.iter().filter(|&&c| c == b'?').count() as u8;
             }
+            BoardLayout::FourIslands => {
+                add(&FOUR_ISLANDS_REGULAR_POOL);
+                n[Terrain::Gold as usize] += 2;
+                n[Terrain::Desert as usize] += 1;
+                let map = self.map().unwrap_or(&[]);
+                n[Terrain::Sea as usize] += map.iter().filter(|&&c| is_sea_char(c)).count() as u8;
+            }
+            BoardLayout::FourIslandsExtended => {
+                add(&EXTENDED_FOUR_ISLANDS_REGULAR_POOL);
+                n[Terrain::Gold as usize] += 4;
+                n[Terrain::Desert as usize] += 2;
+                let map = self.map().unwrap_or(&[]);
+                n[Terrain::Sea as usize] += map.iter().filter(|&&c| is_sea_char(c)).count() as u8;
+            }
         }
         n
     }
@@ -272,15 +346,18 @@ impl BoardLayout {
             BoardLayout::FogIslands => &FOG_HOME_NUMBER_POOL,
             BoardLayout::ArchipelagoExtended => &EXTENDED_ARCHIPELAGO_NUMBER_POOL,
             BoardLayout::FogIslandsExtended => &EXTENDED_FOG_HOME_NUMBER_POOL,
+            BoardLayout::FourIslands => &FOUR_ISLANDS_NUMBER_POOL,
+            BoardLayout::FourIslandsExtended => &EXTENDED_NUMBER_POOL,
         }
     }
 
     /// Harbors, one per harbor slot of the topology.
     pub fn harbor_pool(self) -> &'static [HarborKind] {
-        if self.is_extended() {
-            &EXTENDED_HARBOR_POOL
-        } else {
-            &HARBOR_POOL
+        match self {
+            BoardLayout::FourIslands => &FOUR_ISLANDS_HARBOR_POOL,
+            BoardLayout::FourIslandsExtended => &FOUR_ISLANDS_EXTENDED_HARBOR_POOL,
+            _ if self.is_extended() => &EXTENDED_HARBOR_POOL,
+            _ => &HARBOR_POOL,
         }
     }
 }
@@ -401,6 +478,8 @@ impl CustomMap {
             BoardLayout::FogIslands => 'F',
             BoardLayout::ArchipelagoExtended => 'X',
             BoardLayout::FogIslandsExtended => 'Z',
+            BoardLayout::FourIslands => 'Q',
+            BoardLayout::FourIslandsExtended => 'W',
         });
         out.push(':');
         for t in 0..nt {
@@ -458,6 +537,8 @@ impl CustomMap {
             "F" => BoardLayout::FogIslands,
             "X" => BoardLayout::ArchipelagoExtended,
             "Z" => BoardLayout::FogIslandsExtended,
+            "Q" => BoardLayout::FourIslands,
+            "W" => BoardLayout::FourIslandsExtended,
             _ => return Err(BoardError::BadCustomCode),
         };
         let topo = layout.topology();
@@ -588,6 +669,9 @@ impl Board {
         if layout.has_fog() {
             return Self::generate_fog(rng, layout, balanced);
         }
+        if layout.is_four_islands() {
+            return Self::generate_four_islands(rng, layout, balanced);
+        }
         let topo = layout.topology();
         let map = layout.map().expect("seafaring layout");
         let nt = topo.num_tiles;
@@ -710,6 +794,84 @@ impl Board {
             .expect("generated fog board is valid")
     }
 
+    fn generate_four_islands(rng: &mut Rng, layout: BoardLayout, balanced: bool) -> Board {
+        let topo = layout.topology();
+        let map = layout.map().expect("four islands map");
+        let nt = topo.num_tiles;
+        let mut terrain = [Terrain::Desert; MAX_TILES];
+
+        // Spread special tiles (Gold & Desert) across distinct main islands `a..d`
+        // so every quadrant starts with rich basic production; on `FourIslandsExtended`
+        // both tiles of the central reef `e` are Gold.
+        let mut main_islands = [b'a', b'b', b'c', b'd'];
+        rng.shuffle(&mut main_islands);
+        let specials: &[Terrain] = if layout == BoardLayout::FourIslands {
+            &[Terrain::Gold, Terrain::Gold, Terrain::Desert]
+        } else {
+            &[
+                Terrain::Gold,
+                Terrain::Gold,
+                Terrain::Desert,
+                Terrain::Desert,
+            ]
+        };
+        let mut special_at = [None; MAX_TILES];
+        for (&letter, &spec_t) in main_islands.iter().zip(specials.iter()) {
+            let candidates: Vec<usize> = (0..nt).filter(|&t| map[t] == letter).collect();
+            let chosen = candidates[rng.below(candidates.len() as u32) as usize];
+            special_at[chosen] = Some(spec_t);
+        }
+
+        let mut reg_buf = [Terrain::Desert; 28];
+        let reg_src: &[Terrain] = if layout == BoardLayout::FourIslands {
+            &FOUR_ISLANDS_REGULAR_POOL
+        } else {
+            &EXTENDED_FOUR_ISLANDS_REGULAR_POOL
+        };
+        let reg_slice = &mut reg_buf[..reg_src.len()];
+        reg_slice.copy_from_slice(reg_src);
+        rng.shuffle(reg_slice);
+        let mut regular = reg_slice.iter().copied();
+
+        for t in 0..nt {
+            terrain[t] = match map[t] {
+                c if is_sea_char(c) => Terrain::Sea,
+                b'e' => Terrain::Gold,
+                _ if special_at[t].is_some() => special_at[t].unwrap(),
+                _ => regular.next().expect("regular pool fits four islands"),
+            };
+        }
+
+        let nh = topo.harbor_edges.len();
+        let mut harbors = [HarborKind::Generic; MAX_HARBORS];
+        harbors[..nh].copy_from_slice(layout.harbor_pool());
+        rng.shuffle(&mut harbors[..nh]);
+
+        let tokens = layout.number_pool();
+        let mut numbers = [0u8; MAX_TILES];
+        for _attempt in 0..10_000 {
+            let mut pool = [0u8; MAX_TILES];
+            let pool = &mut pool[..tokens.len()];
+            pool.copy_from_slice(tokens);
+            rng.shuffle(pool);
+            let mut it = pool.iter();
+            for t in 0..nt {
+                numbers[t] = if terrain[t].produces() {
+                    *it.next().unwrap()
+                } else {
+                    0
+                };
+            }
+            let gold_ok =
+                (0..nt).all(|t| terrain[t] != Terrain::Gold || GOLD_NUMBERS.contains(&numbers[t]));
+            if gold_ok && (!balanced || !has_adjacent_red_numbers(topo, &numbers)) {
+                break;
+            }
+        }
+        Board::from_layout(layout, &terrain[..nt], &numbers[..nt], &harbors[..nh])
+            .expect("generated four-islands board is valid")
+    }
+
     /// Builds a board from an explicit layout (custom maps, tests). Slices
     /// hold one entry per tile and per harbor slot of `layout`.
     pub fn from_layout(
@@ -775,10 +937,21 @@ impl Board {
             }
         }
 
-        // Islands: the map's letters, the home island first; a classic
-        // board is one island.
+        // Islands: the map's letters, the home island first (or sorted `a..`
+        // on Four Islands); a classic board is one island.
         let mut tile_island = [0u8; MAX_TILES];
-        let mut letters: Vec<u8> = vec![b'M'];
+        let mut letters: Vec<u8> = if map.is_none_or(|m| m[..nt].contains(&b'M')) {
+            vec![b'M']
+        } else {
+            let mut ls: Vec<u8> = map.unwrap()[..nt]
+                .iter()
+                .copied()
+                .filter(|&c| !is_sea_char(c) && c != b'?')
+                .collect();
+            ls.sort_unstable();
+            ls.dedup();
+            ls
+        };
         for t in 0..nt {
             if !terrain[t].is_land() {
                 continue;
@@ -801,8 +974,14 @@ impl Board {
                 if t != NONE && tile_island[t as usize] != 0 {
                     vertex_island[v] = tile_island[t as usize];
                     land_vertices.insert(v as u8);
-                    // Seafaring maps start everyone on the home island.
-                    if map.is_none() || tile_island[t as usize] == 1 {
+                    // Seafaring maps start on the home island (`1`), or on all
+                    // four main islands (`1..=4`) in Four Islands.
+                    let is_setup_island = if layout.is_four_islands() {
+                        tile_island[t as usize] <= 4
+                    } else {
+                        map.is_none() || tile_island[t as usize] == 1
+                    };
+                    if is_setup_island {
                         setup_vertices.insert(v as u8);
                     }
                 }
@@ -1011,6 +1190,7 @@ impl Board {
         let mut vertex_island = [0u8; MAX_VERTICES];
         let mut land_vertices = BitSet::EMPTY;
         let mut island1_verts = BitSet::EMPTY;
+        let mut islands1_to_4_verts = BitSet::EMPTY;
         for v in 0..topo.num_vertices {
             for &t in &topo.vertex_tiles[v] {
                 if t != NONE && tile_island[t as usize] != 0 {
@@ -1019,13 +1199,22 @@ impl Board {
                     if tile_island[t as usize] == 1 {
                         island1_verts.insert(v as u8);
                     }
+                    if tile_island[t as usize] <= 4 {
+                        islands1_to_4_verts.insert(v as u8);
+                    }
                 }
             }
         }
 
         let min_setup =
             (4 * (2 * layout.max_players() as u32 - 1) + 1).min(topo.num_vertices as u32);
-        let setup_vertices = if layout.has_ships() && island1_verts.count_ones() >= min_setup {
+        let setup_vertices = if layout.is_four_islands() {
+            if islands1_to_4_verts.count_ones() >= min_setup {
+                islands1_to_4_verts
+            } else {
+                land_vertices
+            }
+        } else if layout.has_ships() && island1_verts.count_ones() >= min_setup {
             island1_verts
         } else {
             land_vertices
@@ -1496,6 +1685,8 @@ mod tests {
             BoardLayout::FogIslands,
             BoardLayout::ArchipelagoExtended,
             BoardLayout::FogIslandsExtended,
+            BoardLayout::FourIslands,
+            BoardLayout::FourIslandsExtended,
         ] {
             for _ in 0..8 {
                 let b = Board::generate(&mut rng, layout, true);

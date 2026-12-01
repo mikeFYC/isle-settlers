@@ -75,6 +75,7 @@ const PIECE_SPECS = [
   { name: 'Prop_KnightBanner', folder: '24-knight-banner', targetTris: 3500 },
   { name: 'Prop_DiceSet', folder: '25-dice-set', targetTris: 3600 },
   { name: 'Prop_ResourceBundles', folder: '26-resource-bundles', targetTris: 6400 },
+  { name: 'Prop_TabletopRitual', folder: '30-tabletop-ritual', targetTris: 3200, optional: true },
 ];
 
 const TILE_SPECS = [
@@ -90,7 +91,12 @@ const TILE_SPECS = [
   { name: 'Prop_PirateLair', folder: '20-pirate-lair', targetTris: 3800 },
   { name: 'Prop_SpiceVillage', folder: '21-spice-village', targetTris: 3600 },
   { name: 'Prop_FishShoal', folder: '22-fish-shoal', targetTris: 3600 },
+  { name: 'Prop_BoardFrame', folder: '27-board-frame', targetTris: 3400, optional: true },
+  { name: 'Tile_Sea', folder: '28-sea-tile', targetTris: 3400, optional: true },
+  { name: 'Prop_NumberTokens', folder: '29-number-tokens', targetTris: 2400, optional: true },
 ];
+
+const MAX_TOTAL_PACK_BYTES = Math.round(2.5 * 1024 * 1024);
 
 function resolveAssetSource(upstream, kitGlb, spec) {
   const wsDir = join(upstream, 'workshops', spec.folder);
@@ -107,6 +113,11 @@ function resolveAssetSource(upstream, kitGlb, spec) {
     if (glbs.length > 0) {
       return { ...spec, sourceGlb: join(wsDir, glbs[0]), fromKit: false, blendPath };
     }
+  }
+
+  if (spec.optional) {
+    console.log(`  [optional] Skipping ${spec.name} (${spec.folder} GLB not yet generated)`);
+    return null;
   }
 
   if (!existsSync(kitGlb)) {
@@ -141,8 +152,8 @@ async function main() {
     const statsJson = join(tempDir, 'stats.json');
     const cfgJson = join(tempDir, 'config.json');
 
-    const piecesAssets = PIECE_SPECS.map((s) => resolveAssetSource(upstream, kitGlb, s));
-    const tilesAssets = TILE_SPECS.map((s) => resolveAssetSource(upstream, kitGlb, s));
+    const piecesAssets = PIECE_SPECS.map((s) => resolveAssetSource(upstream, kitGlb, s)).filter(Boolean);
+    const tilesAssets = TILE_SPECS.map((s) => resolveAssetSource(upstream, kitGlb, s)).filter(Boolean);
 
     writeFileSync(
       cfgJson,
@@ -210,8 +221,8 @@ async function main() {
     console.log(`  tiles.glb  : ${kb(tilesBytes)}`);
     console.log(`  TOTAL      : ${mb(totalBytes)} (${totalBytes.toLocaleString()} bytes)`);
 
-    if (totalBytes > 3 * 1024 * 1024) {
-      throw new Error(`Compressed 3D pack (${mb(totalBytes)}) exceeds 3.0 MB ceiling!`);
+    if (totalBytes > MAX_TOTAL_PACK_BYTES) {
+      throw new Error(`Compressed 3D pack (${mb(totalBytes)}) exceeds 2.50 MB ceiling!`);
     }
   } finally {
     rmSync(tempDir, { recursive: true, force: true });

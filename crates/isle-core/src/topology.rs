@@ -29,6 +29,12 @@ pub enum BoardLayout {
     ArchipelagoExtended,
     /// Seafaring (5–6 players): 46 tiles with eighteen unexplored fog tiles.
     FogIslandsExtended,
+    /// Seafaring: four balanced main islands (`a..d`) across a cross strait,
+    /// 34 tiles, 10 harbors: 2–4 players.
+    FourIslands,
+    /// Seafaring (5–6 players): four large islands (`a..d`) plus a central
+    /// golden reef (`e`) across 46 tiles, 12 harbors.
+    FourIslandsExtended,
 }
 
 impl BoardLayout {
@@ -41,6 +47,8 @@ impl BoardLayout {
             BoardLayout::FogIslands => &FOG_ISLANDS,
             BoardLayout::ArchipelagoExtended => &ARCHIPELAGO_EXTENDED,
             BoardLayout::FogIslandsExtended => &FOG_ISLANDS_EXTENDED,
+            BoardLayout::FourIslands => &FOUR_ISLANDS,
+            BoardLayout::FourIslandsExtended => &FOUR_ISLANDS_EXTENDED,
         }
     }
 
@@ -53,6 +61,8 @@ impl BoardLayout {
             BoardLayout::FogIslands => Some(FOG_ISLANDS_MAP),
             BoardLayout::ArchipelagoExtended => Some(ARCHIPELAGO_EXTENDED_MAP),
             BoardLayout::FogIslandsExtended => Some(FOG_ISLANDS_EXTENDED_MAP),
+            BoardLayout::FourIslands => Some(FOUR_ISLANDS_MAP),
+            BoardLayout::FourIslandsExtended => Some(FOUR_ISLANDS_EXTENDED_MAP),
             _ => None,
         }
     }
@@ -66,6 +76,8 @@ impl BoardLayout {
                 | BoardLayout::FogIslands
                 | BoardLayout::ArchipelagoExtended
                 | BoardLayout::FogIslandsExtended
+                | BoardLayout::FourIslands
+                | BoardLayout::FourIslandsExtended
         )
     }
 
@@ -73,6 +85,15 @@ impl BoardLayout {
     #[inline]
     pub const fn has_fog(self) -> bool {
         matches!(self, BoardLayout::FogIslands | BoardLayout::FogIslandsExtended)
+    }
+
+    /// Four-quadrant multi-island layout (`a..d` starting main islands).
+    #[inline]
+    pub const fn is_four_islands(self) -> bool {
+        matches!(
+            self,
+            BoardLayout::FourIslands | BoardLayout::FourIslandsExtended
+        )
     }
 
     /// Extended (5–6 player) supply sizes and out-of-turn building.
@@ -83,6 +104,7 @@ impl BoardLayout {
             BoardLayout::Extended
                 | BoardLayout::ArchipelagoExtended
                 | BoardLayout::FogIslandsExtended
+                | BoardLayout::FourIslandsExtended
         )
     }
 
@@ -197,13 +219,15 @@ pub fn lattice_to_world((x, y): (i16, i16), size: f32) -> (f32, f32) {
 mod tests {
     use super::*;
 
-    const ALL: [&Topology; 6] = [
+    const ALL: [&Topology; 8] = [
         &BASE,
         &EXTENDED,
         &ARCHIPELAGO,
         &FOG_ISLANDS,
         &ARCHIPELAGO_EXTENDED,
         &FOG_ISLANDS_EXTENDED,
+        &FOUR_ISLANDS,
+        &FOUR_ISLANDS_EXTENDED,
     ];
 
     #[test]
@@ -253,6 +277,16 @@ mod tests {
             (46, 120, 165)
         );
         assert_eq!(FOG_ISLANDS_EXTENDED.harbor_edges.len(), 11);
+        assert_eq!(FOUR_ISLANDS.num_tiles, 34);
+        assert_eq!(FOUR_ISLANDS_MAP.len(), 34);
+        assert_eq!(FOUR_ISLANDS.harbor_edges.len(), 10);
+        assert!(FOUR_ISLANDS.num_vertices < 192 && FOUR_ISLANDS.num_edges < 175);
+        assert_eq!(FOUR_ISLANDS_EXTENDED.num_tiles, 46);
+        assert_eq!(FOUR_ISLANDS_EXTENDED_MAP.len(), 46);
+        assert_eq!(FOUR_ISLANDS_EXTENDED.harbor_edges.len(), 12);
+        assert!(
+            FOUR_ISLANDS_EXTENDED.num_vertices < 192 && FOUR_ISLANDS_EXTENDED.num_edges < 180
+        );
         for t in ALL {
             // Euler's formula for a disc tiled by hexes: E = V + F - 1.
             assert_eq!(t.num_edges, t.num_vertices + t.num_tiles - 1);
@@ -343,6 +377,8 @@ mod tests {
                         || std::ptr::eq(topo, &FOG_ISLANDS)
                         || std::ptr::eq(topo, &ARCHIPELAGO_EXTENDED)
                         || std::ptr::eq(topo, &FOG_ISLANDS_EXTENDED)
+                        || std::ptr::eq(topo, &FOUR_ISLANDS)
+                        || std::ptr::eq(topo, &FOUR_ISLANDS_EXTENDED)
                         || topo.coast_edges.contains(&e)
                 );
                 let [a, b] = topo.edge_vertices[e as usize];

@@ -80,6 +80,7 @@ export type ScenarioKey =
   | 'Classic'
   | 'Archipelago'
   | 'FogIslands'
+  | 'FourIslands'
   | 'Citadels'
   | 'Fishermen'
   | 'Caravans'
@@ -89,6 +90,7 @@ export const SCENARIOS: readonly ScenarioKey[] = [
   'Classic',
   'Archipelago',
   'FogIslands',
+  'FourIslands',
   'Citadels',
   'Fishermen',
   'Caravans',
@@ -99,6 +101,7 @@ export const SCENARIO_TITLE: Record<ScenarioKey, BilingualText> = {
   Classic: { zh: '经典', en: 'Classic' },
   Archipelago: { zh: '航海 · 群岛', en: 'Seafarers · Archipelago' },
   FogIslands: { zh: '航海 · 迷雾', en: 'Seafarers · Fog Islands' },
+  FourIslands: { zh: '四岛争霸', en: 'Four Islands' },
   Citadels: { zh: '城邦与铁卫', en: 'Citadels & Knights' },
   Fishermen: { zh: '渔场与丰年', en: 'Fishermen & Plenty' },
   Caravans: { zh: '商队与桥梁', en: 'Caravans & Bridges' },
@@ -109,6 +112,7 @@ export const SCENARIO_SHORT: Record<ScenarioKey, BilingualText> = {
   Classic: { zh: '经典', en: 'Classic' },
   Archipelago: { zh: '群岛', en: 'Isles' },
   FogIslands: { zh: '迷雾', en: 'Fog' },
+  FourIslands: { zh: '四岛', en: '4 Isles' },
   Citadels: { zh: '城邦', en: 'Citadels' },
   Fishermen: { zh: '渔场', en: 'Fishery' },
   Caravans: { zh: '商队', en: 'Caravans' },
@@ -127,6 +131,10 @@ export const SCENARIO_BLURB: Record<ScenarioKey, BilingualText> = {
   FogIslands: {
     zh: '航海 · 迷雾：从月牙主岛扬帆驶入迷雾，航线触及未知格即翻开地形并获发现奖励，首次登陆迷雾新大陆奖励 2 分。先到 12 分获胜，支持 2–6 人。',
     en: 'Seafarers · Fog Islands: Sail from the crescent home island into uncharted fog — reveal hidden hexes for instant discovery rewards and earn +2 VP when settling newly discovered islands. 12 VP to win (2–6 players).',
+  },
+  FourIslands: {
+    zh: '四岛争霸 · 十字海疆：四座均衡主岛隔十字海峡对峙（5–6人中央再添黄金暗礁岛），开局可在任一主岛自由建村；对局中首次登陆未曾开局落子的每座岛屿立得 +2 开拓分！先到 13 分获胜，支持 2–6 人。',
+    en: 'Four Islands · Cross Strait: Four balanced home islands face off across a cross strait (+ central Gold reef in 5–6P). Settle freely on any main island during setup and earn +2 bonus VP for each non-home island settled! 13 VP to win (2–6 players).',
   },
   Citadels: {
     zh: '城邦与铁卫：第二轮直接起城，城市产出造纸/织布/铸币升级三系科技与 4 分大都会；招募并激活实体铁卫抵御黑帆舰队入侵。先到 13 分获胜，支持 2–6 人。',

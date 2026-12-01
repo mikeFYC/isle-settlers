@@ -105,20 +105,22 @@ export function computeHarborOutward(
     const touching = edgeTiles[e] ?? [];
     let refTile: number | undefined;
     if (touching.length === 1) {
-      refTile = touching[0];
+      if (isLandTerrain(terrain[touching[0]])) {
+        refTile = touching[0];
+      }
     } else if (touching.length >= 2) {
       const landTile = touching.find((t) => isLandTerrain(terrain[t]));
       const waterTile = touching.find((t) => !isLandTerrain(terrain[t]));
       if (landTile !== undefined && waterTile !== undefined) {
         refTile = landTile;
-      } else {
-        // Fallback: point away from whichever touching tile sits closer to board centroid.
-        refTile = [...touching].sort(
-          (t1, t2) =>
-            Math.hypot(tileXY[t1][0] - boardCx, tileXY[t1][1] - boardCy) -
-            Math.hypot(tileXY[t2][0] - boardCx, tileXY[t2][1] - boardCy),
-        )[0];
       }
+    }
+    if (refTile === undefined && touching.length > 0) {
+      refTile = [...touching].sort(
+        (t1, t2) =>
+          Math.hypot(tileXY[t1][0] - boardCx, tileXY[t1][1] - boardCy) -
+          Math.hypot(tileXY[t2][0] - boardCx, tileXY[t2][1] - boardCy),
+      )[0];
     }
 
     let ox = mx - boardCx;

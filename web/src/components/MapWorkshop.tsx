@@ -1,5 +1,7 @@
 import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { loadEngine, topology, type Topology } from '../engine';
+import type { BoardRenderer, BoardData, BoardTheme } from '../board/BoardRenderer';
+import { EMPTY, loadEngine, previewCustomMap, topology, type Topology } from '../engine';
+import { boardData } from '../game/controller';
 import { RESOURCES, RESOURCE_SHORT } from '../game/text';
 import type { BoardLayout, HarborKind, Resource, Scenario, Terrain } from '../generated/proto';
 import {
@@ -48,11 +50,27 @@ export interface MapWorkshopModalProps {
 }
 
 type ToolTab = 'terrain' | 'number' | 'harbor';
+type WorkshopCanvasMode = '3d' | '2d';
+
+const ENGINE_TERRAINS: Terrain[] = ['Hills', 'Forest', 'Pasture', 'Fields', 'Mountains', 'Desert', 'Sea', 'Gold', 'Fog'];
+
+function canSupportWeb3D(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if ('gpu' in navigator && (navigator as { gpu?: unknown }).gpu) return true;
+  if (typeof WebGL2RenderingContext === 'undefined') return false;
+  try {
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2'));
+  } catch {
+    return false;
+  }
+}
 
 const SCENARIO_ITEMS: { id: Scenario; label: string }[] = [
   { id: 'Classic', label: '经典岛屿' },
   { id: 'Archipelago', label: '群岛开拓' },
   { id: 'FogIslands', label: '迷雾群岛' },
+  { id: 'FourIslands', label: '四岛争霸' },
   { id: 'Citadels', label: '城邦与铁卫' },
   { id: 'Fishermen', label: '渔场与丰年' },
   { id: 'Caravans', label: '骆驼商队' },
@@ -147,6 +165,24 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
   const [players, setPlayers] = createSignal<number>(clampPlayers(props.initialPlayers));
   const [presetId, setPresetId] = createSignal<string>('standard');
   const [draft, setDraft] = createSignal<DraftMap | null>(null);
+
+  // Dual-mode 3D Diorama / 2D Blueprint studio state
+  const initial3DSupported = canSupportWeb3D();
+  const [canvasMode, setCanvasMode] = createSignal<WorkshopCanvasMode>(initial3DSupported ? '3d' : '2d');
+  const [webglUnavailable, setWebglUnavailable] = createSignal<boolean>(!initial3DSupported);
+  const [boardTheme, setBoardTheme] = createSignal<BoardTheme>('day');
+  const [rendererReady, setRendererReady] = createSignal<boolean>(false);
+  const [hovered3DTile, setHovered3DTile] = createSignal<number | null>(null);
+  let stage3DHostRef: HTMLDivElement | undefined;
+  let rendererRef: BoardRenderer | null = null;
+  let cachedScenarioExtras: {
+    key: string;
+    fishingGrounds?: BoardData['fishingGrounds'];
+    riverEdges?: BoardData['riverEdges'];
+    pirateLairs?: BoardData['pirateLairs'];
+    deepShoals?: BoardData['deepShoals'];
+    spiceIslands?: BoardData['spiceIslands'];
+  } | null = null;
 
   // Interactive brush state
   const [toolTab, setToolTab] = createSignal<ToolTab>('terrain');
@@ -346,11 +382,15 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
   const paintHarbor = (slot: number) => {
     const d = draft();
     if (!d || slot < 0 || slot >= d.harbors.length) return;
-    if (toolTab() !== 'harbor') {
-      setToolTab('harbor');
-    }
+    const cur = d.harbors[slot] ?? { type: 'Generic' as const };
     const next = cloneDraft(d);
-    next.harbors[slot] = cloneHarbor(harborBrush());
+    if (toolTab() === 'harbor' && !sameHarbor(cur, harborBrush())) {
+      next.harbors[slot] = cloneHarbor(harborBrush());
+    } else {
+      const idx = HARBOR_BRUSHES.findIndex((hb) => sameHarbor(hb.kind, cur));
+      const cycled = HARBOR_BRUSHES[(idx + 1) % HARBOR_BRUSHES.length] ?? HARBOR_BRUSHES[0];
+      next.harbors[slot] = cloneHarbor(cycled.kind);
+    }
     setDraft(next);
   };
 
@@ -458,7 +498,153 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
       kind: d.harbors[slot] ?? { type: 'Generic' as const },
     }));
 
-    return { R, viewBox, tiles, harborItems };
+    return { R, viewBox, tiles, harborItems, redConflict, fogConflict };
+  });
+
+  const conflictTileSet = createMemo<Set<number>>(() => {
+    const geo = canvasGeometry();
+    if (!geo) return new Set();
+    const out = new Set<number>(geo.redConflict);
+    for (const t of geo.fogConflict) out.add(t);
+    return out;
+  });
+
+  const fallbackBoardDataFromDraft = (d: DraftMap, sc: Scenario): BoardData => {
+    const key = `${d.layout}:${sc}`;
+    const extras = cachedScenarioExtras?.key === key ? cachedScenarioExtras : undefined;
+    return {
+      terrain: d.terrain.map((t) => Math.max(0, ENGINE_TERRAINS.indexOf(t))),
+      numbers: [...d.numbers],
+      harbors: d.harbors.map((h) => (h.type === 'Generic' ? 5 : RESOURCES.indexOf(h.value))),
+      islands: d.terrain.map((t) => (isLandTerrain(t) ? 1 : 0)),
+      fishingGrounds: sc === 'Fishermen' ? extras?.fishingGrounds : undefined,
+      riverEdges: sc === 'Caravans' ? extras?.riverEdges : undefined,
+      pirateLairs: sc === 'Explorers' ? extras?.pirateLairs : undefined,
+      deepShoals: sc === 'Explorers' ? extras?.deepShoals : undefined,
+      spiceIslands: sc === 'Explorers' ? extras?.spiceIslands : undefined,
+    };
+  };
+
+  // Mount & strictly dispose 3D BoardRenderer when switching between 3D Diorama and 2D Blueprint
+  createEffect(() => {
+    if (canvasMode() !== '3d' || !engineReady()) return;
+    const host = stage3DHostRef;
+    if (!host) return;
+
+    let cancelled = false;
+    let localRenderer: BoardRenderer | null = null;
+
+    onCleanup(() => {
+      cancelled = true;
+      setHovered3DTile(null);
+      setRendererReady(false);
+      if (localRenderer) {
+        localRenderer.dispose();
+        if (rendererRef === localRenderer) rendererRef = null;
+        localRenderer = null;
+      }
+    });
+
+    void import('../board/BoardRenderer')
+      .then(({ BoardRenderer: BR }) => BR.create(host))
+      .then((r) => {
+        if (cancelled) {
+          r.dispose();
+          return;
+        }
+        localRenderer = r;
+        rendererRef = r;
+        r.setTheme(boardTheme());
+        setBoardTheme(r.theme);
+        r.onWorkshopPaintTile = (tile, isDrag) => paintTile(tile, isDrag);
+        r.onPickHarbor = (slot) => paintHarbor(slot);
+        r.onHoverTile = (hover) => setHovered3DTile(hover ? hover.tile : null);
+        setRendererReady(true);
+      })
+      .catch((err) => {
+        console.warn('MapWorkshop 3D init failed; falling back to 2D blueprint:', err);
+        if (!cancelled) {
+          setWebglUnavailable(true);
+          setCanvasMode('2d');
+        }
+      });
+  });
+
+  // Sync lighting theme with 3D renderer
+  createEffect(() => {
+    const th = boardTheme();
+    if (rendererReady() && rendererRef) {
+      rendererRef.setTheme(th);
+    }
+  });
+
+  // Sync live DraftMap, scenario landmarks (river, fishing shoals, pirate lairs/spice/shoals, Citadels raid channel) to 3D board
+  createEffect(() => {
+    if (!rendererReady() || !rendererRef) return;
+    const d = draft();
+    const t = currentTopo();
+    const sc = scenario();
+    const pl = players();
+    const code = liveCode();
+    if (!d || !t || !code) return;
+
+    let data: BoardData;
+    try {
+      const info = previewCustomMap(pl, sc, code);
+      data = boardData(info);
+      cachedScenarioExtras = {
+        key: `${d.layout}:${sc}`,
+        fishingGrounds: data.fishingGrounds,
+        riverEdges: data.riverEdges,
+        pirateLairs: data.pirateLairs,
+        deepShoals: data.deepShoals,
+        spiceIslands: data.spiceIslands,
+      };
+    } catch {
+      data = fallbackBoardDataFromDraft(d, sc);
+    }
+
+    rendererRef.setBoard(data, t);
+
+    const numVerts = t.vertexPos.length / 2;
+    const numEdges = t.edgeVertices.length / 2;
+    const desertIdx = d.terrain.indexOf('Desert');
+    const firstLandIdx = d.terrain.findIndex((ter) => isLandTerrain(ter));
+    const robberTile = desertIdx >= 0 ? desertIdx : firstLandIdx >= 0 ? firstLandIdx : 0;
+
+    const seafaringSc =
+      sc === 'Archipelago' || sc === 'FogIslands' || sc === 'FourIslands' || sc === 'Explorers';
+    const blockedSea = new Set([...(data.pirateLairs ?? []), ...(data.deepShoals ?? [])]);
+    const seaIdx = seafaringSc
+      ? d.terrain.findIndex((ter, idx) => ter === 'Sea' && !blockedSea.has(idx))
+      : -1;
+
+    rendererRef.setPieces(
+      {
+        roads: new Array<number>(numEdges).fill(EMPTY),
+        buildings: new Array<number>(numVerts).fill(EMPTY),
+        robber: robberTile,
+        pirate: seaIdx >= 0 ? seaIdx : null,
+        barbarianPos: sc === 'Citadels' ? 2 : null,
+        barbarianSteps: 7,
+      },
+      false,
+    );
+  });
+
+  // Sync 3D interactive brush drag state & adjacent 6/8 conflict warning rings
+  createEffect(() => {
+    if (!rendererReady() || !rendererRef) return;
+    const tab = toolTab();
+    const swap = swapMode();
+    const selected = tab === 'number' && swap ? swapFirst() : null;
+    const conflicts = conflictTileSet();
+    rendererRef.setWorkshopState({
+      enabled: true,
+      paintDrag: tab === 'terrain' || (tab === 'number' && !swap),
+      conflictTiles: conflicts,
+      selectedTile: selected,
+    });
   });
 
   // ---- Short Code Copy / Import ----
@@ -602,11 +788,59 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           padding: 8px;
           user-select: none;
           touch-action: none;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .diy-canvas-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px 10px;
+          padding: 4px 6px;
+          border-radius: 9px;
+          background: rgba(8, 22, 32, 0.68);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(8px);
+          z-index: 3;
+        }
+        .diy-3d-stage-wrap {
+          position: relative;
+          width: 100%;
+          height: 446px;
+          border-radius: 9px;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: #0a2535;
+        }
+        .diy-3d-stage {
+          width: 100%;
+          height: 100%;
+        }
+        .diy-3d-stage canvas {
+          display: block;
+          width: 100% !important;
+          height: 100% !important;
+        }
+        .diy-3d-hud-pill {
+          position: absolute;
+          left: 10px;
+          bottom: 10px;
+          padding: 4px 10px;
+          border-radius: 999px;
+          font-size: 12px;
+          color: #f4f7fb;
+          background: rgba(9, 24, 36, 0.78);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          backdrop-filter: blur(6px);
+          pointer-events: none;
+          z-index: 2;
         }
         .diy-canvas-card svg {
           display: block;
           width: 100%;
-          max-height: 450px;
+          max-height: 446px;
           height: auto;
         }
         .diy-hex {
@@ -770,183 +1004,290 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           </div>
         </div>
 
-        {/* Main Studio Grid: Interactive 2D Hex Canvas + Right Tool & Diagnostics Column */}
+        {/* Main Studio Grid: Dual-Mode 3D Diorama / 2D Blueprint Canvas + Right Tool & Diagnostics Column */}
         <div class="diy-grid">
-          <div class="diy-canvas-card" onPointerMove={handleSvgPointerMove}>
+          <div
+            class="diy-canvas-card"
+            onPointerMove={(e) => {
+              if (canvasMode() === '2d') handleSvgPointerMove(e);
+            }}
+          >
+            {/* Studio View Switcher: 3D Real-Time Miniature Diorama vs 2D Engineering Blueprint + Lighting & Camera Reset */}
+            <div class="diy-canvas-toolbar">
+              <div class="seg small">
+                <button
+                  classList={{ on: canvasMode() === '3d' }}
+                  disabled={webglUnavailable()}
+                  title={
+                    webglUnavailable()
+                      ? '当前浏览器环境未开启 WebGL2/WebGPU，已自动切换至 2D 工程蓝图'
+                      : '实时 3D 微雕地形、海港与剧本特征沙盘交互涂刷'
+                  }
+                  onClick={() => setCanvasMode('3d')}
+                >
+                  ✨ 3D 实时微雕沙盘
+                </button>
+                <button
+                  classList={{ on: canvasMode() === '2d' }}
+                  title="高精度 2D 六角工程蓝图视图"
+                  onClick={() => setCanvasMode('2d')}
+                >
+                  📐 2D 工程蓝图
+                </button>
+              </div>
+
+              <Show when={canvasMode() === '3d'}>
+                <div class="row" style={{ gap: '6px' }}>
+                  <div class="seg small" title="切换 3D 沙盘昼夜光照氛围">
+                    <button
+                      classList={{ on: boardTheme() === 'day' }}
+                      onClick={() => setBoardTheme('day')}
+                    >
+                      昼
+                    </button>
+                    <button
+                      classList={{ on: boardTheme() === 'sunset' }}
+                      onClick={() => setBoardTheme('sunset')}
+                    >
+                      暮
+                    </button>
+                    <button
+                      classList={{ on: boardTheme() === 'night' }}
+                      onClick={() => setBoardTheme('night')}
+                    >
+                      夜
+                    </button>
+                  </div>
+                  <button
+                    class="small"
+                    onClick={() => rendererRef?.resetView()}
+                    title="重置 3D 俯瞰居中视角"
+                  >
+                    视角归位
+                  </button>
+                </div>
+              </Show>
+            </div>
+
             <Show
-              when={canvasGeometry()}
-              fallback={<div class="muted" style={{ padding: '48px', 'text-align': 'center' }}>正在初始化六角网格拓扑…</div>}
-            >
-              {(geo) => (
-                <>
-                  <svg viewBox={geo().viewBox}>
-                    {/* Coastal harbor piers & clickable badges */}
-                    <For each={geo().harborItems}>
-                      {(hb) => {
-                        const info = harborBadgeText(hb.kind);
-                        return (
-                          <g
-                            class="diy-harbor"
-                            onClick={() => paintHarbor(hb.slot)}
-                          >
-                            <line
-                              x1={hb.ax}
-                              y1={hb.ay}
-                              x2={hb.cx}
-                              y2={hb.cy}
-                              stroke="#b68655"
-                              stroke-width="2.6"
-                              stroke-linecap="round"
-                            />
-                            <line
-                              x1={hb.bx}
-                              y1={hb.by}
-                              x2={hb.cx}
-                              y2={hb.cy}
-                              stroke="#b68655"
-                              stroke-width="2.6"
-                              stroke-linecap="round"
-                            />
-                            <circle
-                              cx={hb.cx}
-                              cy={hb.cy}
-                              r={12.8}
-                              fill={info.fill}
-                              stroke={toolTab() === 'harbor' ? '#f0b429' : 'rgba(255,255,255,0.72)'}
-                              stroke-width={toolTab() === 'harbor' ? '1.8' : '1.2'}
-                            />
-                            <text
-                              x={hb.cx}
-                              y={hb.cy - 1.5}
-                              text-anchor="middle"
-                              font-size="8.2"
-                              font-weight="800"
-                              fill="#ffffff"
-                              pointer-events="none"
+              when={canvasMode() === '3d'}
+              fallback={
+                <Show
+                  when={canvasGeometry()}
+                  fallback={<div class="muted" style={{ padding: '48px', 'text-align': 'center' }}>正在初始化六角网格拓扑…</div>}
+                >
+                  {(geo) => (
+                    <svg viewBox={geo().viewBox}>
+                      {/* Coastal harbor piers & clickable badges */}
+                      <For each={geo().harborItems}>
+                        {(hb) => {
+                          const info = harborBadgeText(hb.kind);
+                          return (
+                            <g
+                              class="diy-harbor"
+                              onClick={() => paintHarbor(hb.slot)}
                             >
-                              {info.top}
-                            </text>
-                            <text
-                              x={hb.cx}
-                              y={hb.cy + 7.2}
-                              text-anchor="middle"
-                              font-size="7.4"
-                              font-weight="700"
-                              fill="#f5efe0"
-                              pointer-events="none"
-                            >
-                              {info.bottom}
-                            </text>
-                          </g>
-                        );
-                      }}
-                    </For>
-
-                    {/* Hex tiles */}
-                    <For each={geo().tiles}>
-                      {(tile) => {
-                        const isSwapSelected = () => toolTab() === 'number' && swapMode() && swapFirst() === tile.index;
-                        const isRed = tile.number === 6 || tile.number === 8;
-                        const pips = PIP_COUNT[tile.number] ?? 0;
-                        const strokeColor = () => {
-                          if (isSwapSelected()) return '#f0b429';
-                          if (tile.hasFogConflict) return '#ff4d4f';
-                          if (tile.hasRedConflict) return '#ff8787';
-                          return 'rgba(12, 32, 44, 0.82)';
-                        };
-                        return (
-                          <g
-                            class="diy-hex"
-                            data-tile-idx={tile.index}
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              setPainting(true);
-                              paintTile(tile.index, false);
-                            }}
-                            onPointerEnter={() => {
-                              if (painting()) paintTile(tile.index, true);
-                            }}
-                          >
-                            <polygon
-                              points={tile.points}
-                              fill={CANVAS_HEX_FILL[tile.terrain]}
-                              stroke={strokeColor()}
-                              stroke-width={isSwapSelected() || tile.hasFogConflict || tile.hasRedConflict ? '3' : '1.6'}
-                              stroke-dasharray={tile.hasFogConflict ? '4 2' : undefined}
-                              stroke-linejoin="round"
-                            />
-                            {/* Subtle terrain glyph/label */}
-                            <text
-                              x={tile.cx}
-                              y={isProducingTerrain(tile.terrain) && tile.number > 0 ? tile.cy - 15 : tile.cy + 3}
-                              text-anchor="middle"
-                              font-size={isProducingTerrain(tile.terrain) ? '8.5' : '10.5'}
-                              font-weight="700"
-                              fill="rgba(255,255,255,0.9)"
-                              style={{ 'text-shadow': '0 1px 2px rgba(0,0,0,0.55)' }}
-                              pointer-events="none"
-                            >
-                              {TERRAIN_BRUSHES.find((b) => b.id === tile.terrain)?.label ?? tile.terrain}
-                            </text>
-
-                            {/* Number token badge on producing tiles */}
-                            <Show when={isProducingTerrain(tile.terrain) && tile.number > 0}>
+                              <line
+                                x1={hb.ax}
+                                y1={hb.ay}
+                                x2={hb.cx}
+                                y2={hb.cy}
+                                stroke="#b68655"
+                                stroke-width="2.6"
+                                stroke-linecap="round"
+                              />
+                              <line
+                                x1={hb.bx}
+                                y1={hb.by}
+                                x2={hb.cx}
+                                y2={hb.cy}
+                                stroke="#b68655"
+                                stroke-width="2.6"
+                                stroke-linecap="round"
+                              />
                               <circle
-                                cx={tile.cx}
-                                cy={tile.cy + 4}
-                                r={12.5}
-                                fill="#f8f1dd"
-                                stroke={tile.hasRedConflict ? '#e5484d' : isRed ? '#c92a2a' : '#b7a37a'}
-                                stroke-width={tile.hasRedConflict ? '2' : '1.1'}
-                                pointer-events="none"
+                                cx={hb.cx}
+                                cy={hb.cy}
+                                r={12.8}
+                                fill={info.fill}
+                                stroke={toolTab() === 'harbor' ? '#f0b429' : 'rgba(255,255,255,0.72)'}
+                                stroke-width={toolTab() === 'harbor' ? '1.8' : '1.2'}
                               />
                               <text
-                                x={tile.cx}
-                                y={tile.cy + 7}
+                                x={hb.cx}
+                                y={hb.cy - 1.5}
                                 text-anchor="middle"
-                                font-size="11.5"
+                                font-size="8.2"
                                 font-weight="800"
-                                fill={isRed ? '#c92a2a' : '#1f2429'}
+                                fill="#ffffff"
                                 pointer-events="none"
                               >
-                                {tile.number}
+                                {info.top}
                               </text>
                               <text
-                                x={tile.cx}
-                                y={tile.cy + 13.8}
+                                x={hb.cx}
+                                y={hb.cy + 7.2}
                                 text-anchor="middle"
-                                font-size="7.2"
-                                letter-spacing="0.5"
-                                fill={isRed ? '#c92a2a' : '#495057'}
+                                font-size="7.4"
+                                font-weight="700"
+                                fill="#f5efe0"
                                 pointer-events="none"
                               >
-                                {'•'.repeat(pips)}
+                                {info.bottom}
                               </text>
-                            </Show>
-                          </g>
-                        );
-                      }}
-                    </For>
-                  </svg>
-                  <div class="row muted small" style={{ 'justify-content': 'space-between', padding: '4px 6px 0' }}>
-                    <span>
-                      {draft() ? LAYOUT_SPECS[draft()!.layout].label : ''}
-                    </span>
-                    <span>
-                      {toolTab() === 'terrain'
-                        ? '点按或按住拖拽即可连续涂刷地形'
-                        : toolTab() === 'number'
-                          ? swapMode()
-                            ? swapFirst() === null
-                              ? '交换模式：点击第 1 格数字圆片'
-                              : '交换模式：再点击第 2 格完成对调'
-                            : '点击或拖拽资源格放置所选数字圆片'
-                          : '点击海岸边上的港口圆章即可替换港口类型'}
-                    </span>
+                            </g>
+                          );
+                        }}
+                      </For>
+
+                      {/* Hex tiles */}
+                      <For each={geo().tiles}>
+                        {(tile) => {
+                          const isSwapSelected = () => toolTab() === 'number' && swapMode() && swapFirst() === tile.index;
+                          const isRed = tile.number === 6 || tile.number === 8;
+                          const pips = PIP_COUNT[tile.number] ?? 0;
+                          const strokeColor = () => {
+                            if (isSwapSelected()) return '#f0b429';
+                            if (tile.hasFogConflict) return '#ff4d4f';
+                            if (tile.hasRedConflict) return '#ff8787';
+                            return 'rgba(12, 32, 44, 0.82)';
+                          };
+                          return (
+                            <g
+                              class="diy-hex"
+                              data-tile-idx={tile.index}
+                              onPointerDown={(e) => {
+                                e.preventDefault();
+                                setPainting(true);
+                                paintTile(tile.index, false);
+                              }}
+                              onPointerEnter={() => {
+                                if (painting()) paintTile(tile.index, true);
+                              }}
+                            >
+                              <polygon
+                                points={tile.points}
+                                fill={CANVAS_HEX_FILL[tile.terrain]}
+                                stroke={strokeColor()}
+                                stroke-width={isSwapSelected() || tile.hasFogConflict || tile.hasRedConflict ? '3' : '1.6'}
+                                stroke-dasharray={tile.hasFogConflict ? '4 2' : undefined}
+                                stroke-linejoin="round"
+                              />
+                              {/* Subtle terrain glyph/label */}
+                              <text
+                                x={tile.cx}
+                                y={isProducingTerrain(tile.terrain) && tile.number > 0 ? tile.cy - 15 : tile.cy + 3}
+                                text-anchor="middle"
+                                font-size={isProducingTerrain(tile.terrain) ? '8.5' : '10.5'}
+                                font-weight="700"
+                                fill="rgba(255,255,255,0.9)"
+                                style={{ 'text-shadow': '0 1px 2px rgba(0,0,0,0.55)' }}
+                                pointer-events="none"
+                              >
+                                {TERRAIN_BRUSHES.find((b) => b.id === tile.terrain)?.label ?? tile.terrain}
+                              </text>
+
+                              {/* Number token badge on producing tiles */}
+                              <Show when={isProducingTerrain(tile.terrain) && tile.number > 0}>
+                                <circle
+                                  cx={tile.cx}
+                                  cy={tile.cy + 4}
+                                  r={12.5}
+                                  fill="#f8f1dd"
+                                  stroke={tile.hasRedConflict ? '#e5484d' : isRed ? '#c92a2a' : '#b7a37a'}
+                                  stroke-width={tile.hasRedConflict ? '2' : '1.1'}
+                                  pointer-events="none"
+                                />
+                                <text
+                                  x={tile.cx}
+                                  y={tile.cy + 7}
+                                  text-anchor="middle"
+                                  font-size="11.5"
+                                  font-weight="800"
+                                  fill={isRed ? '#c92a2a' : '#1f2429'}
+                                  pointer-events="none"
+                                >
+                                  {tile.number}
+                                </text>
+                                <text
+                                  x={tile.cx}
+                                  y={tile.cy + 13.8}
+                                  text-anchor="middle"
+                                  font-size="7.2"
+                                  letter-spacing="0.5"
+                                  fill={isRed ? '#c92a2a' : '#495057'}
+                                  pointer-events="none"
+                                >
+                                  {'•'.repeat(pips)}
+                                </text>
+                              </Show>
+                            </g>
+                          );
+                        }}
+                      </For>
+                    </svg>
+                  )}
+                </Show>
+              }
+            >
+              <div
+                class="diy-3d-stage-wrap"
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <div class="diy-3d-stage" ref={stage3DHostRef} />
+                <Show when={!rendererReady()}>
+                  <div
+                    class="muted small"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'grid',
+                      'place-items': 'center',
+                      background: 'rgba(8, 25, 36, 0.55)',
+                      'pointer-events': 'none',
+                    }}
+                  >
+                    正在点亮 3D 实时微雕沙盘…
                   </div>
-                </>
-              )}
+                </Show>
+                <Show when={hovered3DTile() !== null && draft()}>
+                  {(_) => {
+                    const idx = hovered3DTile()!;
+                    const d = draft()!;
+                    const ter = d.terrain[idx];
+                    const num = d.numbers[idx];
+                    const label = TERRAIN_BRUSHES.find((b) => b.id === ter)?.label ?? ter;
+                    const conflict = conflictTileSet().has(idx);
+                    return (
+                      <div class="diy-3d-hud-pill">
+                        #{idx + 1} {label}
+                        {isProducingTerrain(ter) && num > 0 ? ` · ${num} 点 (${'•'.repeat(PIP_COUNT[num] ?? 0)})` : ''}
+                        {conflict ? ' · ⚠ 规则冲突' : ''}
+                      </div>
+                    );
+                  }}
+                </Show>
+              </div>
             </Show>
+
+            <div class="row muted small" style={{ 'justify-content': 'space-between', padding: '2px 6px 0' }}>
+              <span>
+                {draft() ? LAYOUT_SPECS[draft()!.layout].label : ''}
+              </span>
+              <span>
+                {toolTab() === 'terrain'
+                  ? canvasMode() === '3d'
+                    ? '点按/拖拽 3D 地块实时涂刷 · 点击海港切换 3:1/2:1 · 海面拖拽/右键旋转'
+                    : '点按或按住拖拽即可连续涂刷地形'
+                  : toolTab() === 'number'
+                    ? swapMode()
+                      ? swapFirst() === null
+                        ? '交换模式：点击第 1 格数字圆章'
+                        : '交换模式：再点击第 2 格完成对调'
+                      : '点击或拖拽资源格放置数字圆章'
+                    : '点击海边贸易海港即可应用或循环切换 3:1 / 2:1 港口'}
+              </span>
+            </div>
           </div>
 
           {/* Right Panel: Tool Tabs + Live Validation + Pip Stats */}

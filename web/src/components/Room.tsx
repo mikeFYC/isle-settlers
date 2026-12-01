@@ -225,6 +225,11 @@ export function RoomLobby(props: {
                     航海 · 迷雾
                   </span>
                 </Show>
+                <Show when={room().scenario === 'FourIslands'}>
+                  <span class="mode-tag sea" title="四座主岛自由开局落子，跨海峡登陆新岛立得 +2 分，先到 13 分">
+                    四岛争霸
+                  </span>
+                </Show>
                 <Show when={room().scenario === 'Citadels'}>
                   <span class="mode-tag citadel" title="商品、三系城邦升级与大都会、实体铁卫抵御黑帆舰队">
                     城邦与铁卫

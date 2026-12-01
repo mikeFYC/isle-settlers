@@ -154,6 +154,8 @@ pub enum Scenario {
     Caravans,
     /// Explorers & Pirates: pirate lairs, fish shoals, spice islands, missions and compensation gold, 2–6 players.
     Explorers,
+    /// Four Islands: four balanced main islands across a cross strait; free setup on `a..d`, +2 VP per newly settled non-home island, 2–6 players.
+    FourIslands,
 }
 
 impl Scenario {
@@ -161,7 +163,7 @@ impl Scenario {
         match self {
             Scenario::Classic | Scenario::Fishermen => 10,
             Scenario::Archipelago | Scenario::FogIslands | Scenario::Caravans => 12,
-            Scenario::Citadels => 13,
+            Scenario::Citadels | Scenario::FourIslands => 13,
             Scenario::Explorers => 15,
         }
     }
@@ -260,6 +262,8 @@ impl GameConfig {
             Scenario::Archipelago | Scenario::Explorers => BoardLayout::Archipelago,
             Scenario::FogIslands if ext => BoardLayout::FogIslandsExtended,
             Scenario::FogIslands => BoardLayout::FogIslands,
+            Scenario::FourIslands if ext => BoardLayout::FourIslandsExtended,
+            Scenario::FourIslands => BoardLayout::FourIslands,
         }
     }
 }

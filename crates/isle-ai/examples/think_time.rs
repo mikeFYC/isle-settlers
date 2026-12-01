@@ -19,6 +19,9 @@ fn main() {
         Some("fog" | "fog-islands" | "fog_islands") => Scenario::FogIslands,
         Some("citadels" | "cities" | "ck") => Scenario::Citadels,
         Some("fishermen" | "fish") => Scenario::Fishermen,
+        Some("caravans" | "camel") => Scenario::Caravans,
+        Some("explorers" | "pirates") => Scenario::Explorers,
+        Some("four-islands" | "four_islands" | "fourislands") => Scenario::FourIslands,
         _ => Scenario::Classic,
     };
     let mut times = Vec::new();

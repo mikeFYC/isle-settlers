@@ -71,8 +71,11 @@ fn parse_args() -> Args {
                     "fishermen" | "fish" => Scenario::Fishermen,
                     "caravans" | "camel" | "camels" => Scenario::Caravans,
                     "explorers" | "pirates" | "ep" => Scenario::Explorers,
+                    "four-islands" | "four_islands" | "fourislands" | "4islands" => {
+                        Scenario::FourIslands
+                    }
                     _ => usage(
-                        "--scenario must be classic, archipelago, fog, citadels, fishermen, caravans or explorers",
+                        "--scenario must be classic, archipelago, fog, citadels, fishermen, caravans, explorers or four-islands",
                     ),
                 }
             }

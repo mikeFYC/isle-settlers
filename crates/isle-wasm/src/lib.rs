@@ -658,6 +658,9 @@ fn parse_scenario_str(name: &str) -> Result<Scenario, String> {
         "Fishermen" | "fishermen" => Ok(Scenario::Fishermen),
         "Caravans" | "caravans" => Ok(Scenario::Caravans),
         "Explorers" | "explorers" => Ok(Scenario::Explorers),
+        "FourIslands" | "four-islands" | "four_islands" | "fourislands" => {
+            Ok(Scenario::FourIslands)
+        }
         _ => Err("UnknownScenario".into()),
     }
 }
@@ -707,6 +710,8 @@ pub fn topology(layout: &str) -> Result<String, JsError> {
         "FogIslands" => BoardLayout::FogIslands,
         "ArchipelagoExtended" => BoardLayout::ArchipelagoExtended,
         "FogIslandsExtended" => BoardLayout::FogIslandsExtended,
+        "FourIslands" => BoardLayout::FourIslands,
+        "FourIslandsExtended" => BoardLayout::FourIslandsExtended,
         _ => return Err(JsError::new("UnknownLayout")),
     };
     let t = layout.topology();
@@ -787,6 +792,8 @@ mod tests {
             "FogIslands",
             "ArchipelagoExtended",
             "FogIslandsExtended",
+            "FourIslands",
+            "FourIslandsExtended",
         ] {
             assert!(topology(layout).is_ok(), "{layout}");
         }
