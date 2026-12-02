@@ -2,25 +2,25 @@
 // `Terrain` enum; resource codes match `Resource`.
 
 export const TERRAIN_COLORS = [
-  0xc0623a, // hills (brick)
-  0x2f7d4a, // forest (lumber)
-  0x8cc56b, // pasture (wool)
-  0xe2b74a, // fields (grain)
-  0x8a8f99, // mountains (ore)
+  0xc4643c, // hills (brick — warm terracotta clay)
+  0x2d7845, // forest (lumber)
+  0x7ec258, // pasture (wool)
+  0xe0b242, // fields (grain)
+  0x828b99, // mountains (ore)
   0xe5d3a1, // desert
   0x2a8199, // sea (seafaring maps: shallow water rings)
   0x7d5f36, // gold field (dark river valley; nuggets carry the gold)
   0x8eb0c6, // fog (unexplored misty sea)
 ] as const;
 
-export const RESOURCE_COLORS = [0xc0623a, 0x2f7d4a, 0xb9e08f, 0xe2b74a, 0x8a8f99] as const;
+export const RESOURCE_COLORS = [0xbd5630, 0x236b3d, 0x549c36, 0xc68614, 0x5c6675] as const;
 export const RESOURCE_LABELS = ['砖', '木', '羊', '麦', '矿'] as const;
 
 export const COMMODITY_COLORS = [0xd8c394, 0xb06ee8, 0xf0be32] as const;
 export const METROPOLIS_COLORS = [0xffca3a, 0x5aa9ff, 0x3ed694] as const;
 
-export const PLAYER_COLORS = [0xd94841, 0x3b7dd8, 0xf2efe6, 0xf08c00, 0x8e5bd6, 0x22b8c9] as const;
-export const PLAYER_CSS = ['#d94841', '#3b7dd8', '#f2efe6', '#f08c00', '#8e5bd6', '#22b8c9'] as const;
+export const PLAYER_COLORS = [0xe03a34, 0x2c78e4, 0xf7f4ec, 0xf58a07, 0x8f55e0, 0x1eb8ca] as const;
+export const PLAYER_CSS = ['#e03a34', '#2c78e4', '#f7f4ec', '#f58a07', '#8f55e0', '#1eb8ca'] as const;
 
 export const SEA = 0x2fb6d4;
 export const SKY = 0xf2eadc;
@@ -54,15 +54,15 @@ export const THEME_CONFIGS = {
     fogMinFar: 140,
     fogFarFactor: 8.0,
     sea: SEA,
-    hemiSky: 0xffffff,
-    hemiGround: 0xd8ccb8,
-    hemiIntensity: 2.05,
-    sunColor: 0xfff6e5,
-    sunIntensity: 2.75,
+    hemiSky: 0xfefaf2,
+    hemiGround: 0xdcccb6,
+    hemiIntensity: 2.25,
+    sunColor: 0xfff5e4,
+    sunIntensity: 2.12,
     sunPos: [-6, 12.5, 5.5],
-    rimColor: 0xfff8ec,
-    rimIntensity: 0.72,
-    rimPos: [7, 7, -6],
+    rimColor: 0xeef5ff,
+    rimIntensity: 0.88,
+    rimPos: [7, 7.5, -6],
   },
   sunset: {
     sky: 0x2b1d38,

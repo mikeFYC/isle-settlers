@@ -253,6 +253,12 @@ interface HarborSkiffSpot {
   phase: number;
 }
 
+interface DampedBoardSprite {
+  sprite: THREE.Sprite;
+  baseW: number;
+  baseH: number;
+}
+
 interface PastureSheepSpot {
   cx: number;
   cz: number;
@@ -1013,8 +1019,13 @@ const seaRingGeometry = new THREE.RingGeometry(0.9, 0.97, 6, 1, Math.PI / 6).rot
 const fogPadGeometry = new THREE.CylinderGeometry(0.92, 0.96, 0.06, 6);
 const tokenGeometry = new THREE.CylinderGeometry(0.25, 0.25, 0.05, 24);
 const labelGeometry = new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2);
-const sculptedDialLabelGeometry = new THREE.CircleGeometry(0.156, 32).rotateX(-Math.PI / 2);
-const vertexMarkerGeometry = new THREE.CylinderGeometry(0.14, 0.14, 0.05, 20);
+const sculptedDialLabelGeometry = new THREE.CircleGeometry(0.184, 32).rotateX(-Math.PI / 2);
+const harborSignPostGeometry = new THREE.CylinderGeometry(0.013, 0.017, 0.42, 8);
+const vertexPlinthRimGeometry = new THREE.CylinderGeometry(0.282, 0.304, 0.028, 6).rotateY(Math.PI / 6);
+const vertexPlinthFillGeometry = new THREE.CylinderGeometry(0.248, 0.268, 0.036, 6).rotateY(Math.PI / 6);
+const roadPlinthRimGeometry = new THREE.BoxGeometry(0.5, 0.024, 0.265);
+const roadPlinthFillGeometry = new THREE.BoxGeometry(0.48, 0.032, 0.222);
+const vertexMarkerGeometry = new THREE.CylinderGeometry(0.155, 0.155, 0.052, 20);
 const edgeMarkerGeometry = new THREE.BoxGeometry(0.5, 0.05, 0.14);
 const tileMarkerGeometry = new THREE.RingGeometry(0.72, 0.86, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2);
 const shoalPoolGeometry = new THREE.CircleGeometry(0.35, 20).rotateX(-Math.PI / 2);
@@ -1078,26 +1089,46 @@ function canvasTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => vo
   draw(c.getContext('2d')!, size);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
 function numberTexture(n: number, terrainCode?: number) {
   if (terrainCode === undefined) {
     return canvasTexture((ctx, size) => {
+      const c = size / 2;
       const red = n === 6 || n === 8;
-      ctx.fillStyle = red ? '#b8322a' : '#2b2b2b';
-      ctx.font = `bold ${red ? 64 : 58}px system-ui, sans-serif`;
+
+      const grad = ctx.createRadialGradient(c, c - 14, 14, c, c, 122);
+      grad.addColorStop(0, '#fffcf2');
+      grad.addColorStop(0.78, '#f9f0da');
+      grad.addColorStop(1, '#eadbc0');
+      ctx.beginPath();
+      ctx.arc(c, c, 124, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(c, c, 115, 0, Math.PI * 2);
+      ctx.lineWidth = red ? 4.5 : 3;
+      ctx.strokeStyle = red ? 'rgba(198, 34, 40, 0.52)' : 'rgba(148, 108, 42, 0.42)';
+      ctx.stroke();
+
+      ctx.fillStyle = red ? '#c62026' : '#181d24';
+      ctx.font = `900 ${red ? 124 : 112}px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(n), size / 2, size / 2 - 8);
-      const pips = PIPS[n];
+      ctx.fillText(String(n), c, c - 14);
+
+      const pips = PIPS[n] ?? 0;
+      const pipR = red ? 7.8 : 6.8;
+      const pipStep = red ? 21 : 19;
       for (let i = 0; i < pips; i++) {
         ctx.beginPath();
-        ctx.arc(size / 2 + (i - (pips - 1) / 2) * 11, size / 2 + 34, 4, 0, Math.PI * 2);
+        ctx.arc(c + (i - (pips - 1) / 2) * pipStep, c + 64, pipR, 0, Math.PI * 2);
         ctx.fill();
       }
-    });
+    }, 256);
   }
 
   const tag = TERRAIN_SHORT_BADGE[terrainCode] ?? '';
@@ -1442,6 +1473,11 @@ export class BoardRenderer {
   private readonly knights: THREE.InstancedMesh;
   private readonly knightBanners: THREE.InstancedMesh;
   private readonly metropolises: THREE.InstancedMesh;
+  private readonly vertexPlinthRims: THREE.InstancedMesh;
+  private readonly vertexPlinthFills: THREE.InstancedMesh;
+  private readonly roadPlinthRims: THREE.InstancedMesh;
+  private readonly roadPlinthFills: THREE.InstancedMesh;
+  private boardSprites: DampedBoardSprite[] = [];
   private readonly seatEmblems = new THREE.Group();
   private readonly seatEmblemMaterials = new Map<number, THREE.SpriteMaterial>();
   private readonly seatEmblemSprites: THREE.Sprite[] = [];
@@ -1571,7 +1607,8 @@ export class BoardRenderer {
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.016;
     this.scene.add(sun);
     this.sun = sun;
 
@@ -1721,8 +1758,8 @@ export class BoardRenderer {
     this.glbTintMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.42,
-      metalness: 0.05,
+      roughness: 0.34,
+      metalness: 0.04,
     });
     this.glbTrackMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1789,6 +1826,16 @@ export class BoardRenderer {
     this.applyTheme(readSavedTheme());
 
     const pieceMaterial = std(0xffffff, { roughness: 0.6 });
+    const plinthRimMaterial = new THREE.MeshStandardMaterial({
+      color: 0x1d232b,
+      roughness: 0.46,
+      metalness: 0.36,
+    });
+    const plinthFillMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.32,
+      metalness: 0.05,
+    });
     const camelMaterial = std(0xdba23a, { roughness: 0.58, metalness: 0.12, emissive: 0x3b2504 });
     const goldMaterial = std(0xffcf3a, { metalness: 0.5, roughness: 0.3, emissive: 0x5c3d00 });
     const metroMaterial = std(0xffffff, { metalness: 0.45, roughness: 0.3, emissive: 0x2b2000 });
@@ -1802,8 +1849,18 @@ export class BoardRenderer {
     this.knights = this.instanced(knightGeometry, pieceMaterial, MAX_SPOTS, true);
     this.knightBanners = this.instanced(knightBannerGeometry, goldMaterial, MAX_SPOTS);
     this.metropolises = this.instanced(metropolisGeometry, metroMaterial, 6, true);
+    this.vertexPlinthRims = this.instanced(vertexPlinthRimGeometry, plinthRimMaterial, MAX_SPOTS);
+    this.vertexPlinthFills = this.instanced(vertexPlinthFillGeometry, plinthFillMaterial, MAX_SPOTS, true);
+    this.roadPlinthRims = this.instanced(roadPlinthRimGeometry, plinthRimMaterial, MAX_SPOTS);
+    this.roadPlinthFills = this.instanced(roadPlinthFillGeometry, plinthFillMaterial, MAX_SPOTS, true);
+    this.vertexPlinthRims.castShadow = this.roadPlinthRims.castShadow = false;
+    this.vertexPlinthFills.castShadow = this.roadPlinthFills.castShadow = false;
     this.seatEmblems.visible = this._colorblind;
     this.scene.add(
+      this.roadPlinthRims,
+      this.roadPlinthFills,
+      this.vertexPlinthRims,
+      this.vertexPlinthFills,
       this.roads,
       this.bridges,
       this.camels,
@@ -1903,6 +1960,8 @@ export class BoardRenderer {
       this.smokeMaterial,
       this.smokePuffs,
       pieceMaterial,
+      plinthRimMaterial,
+      plinthFillMaterial,
       camelMaterial,
       goldMaterial,
       metroMaterial,
@@ -1916,6 +1975,10 @@ export class BoardRenderer {
       this.barbarianSailMat,
       this.barbarianGlowMat,
       this.barbarianRingMat,
+      this.vertexPlinthRims,
+      this.vertexPlinthFills,
+      this.roadPlinthRims,
+      this.roadPlinthFills,
       this.roads,
       this.bridges,
       this.camels,
@@ -2818,6 +2881,7 @@ export class BoardRenderer {
     this.shoalFishSilver = null;
     this.shoalFishSpots = [];
     this.harborDockXZ = [];
+    this.boardSprites = [];
 
     const spiceSet = spiceIslands?.length ? new Set(spiceIslands) : undefined;
     const land = [...terrain.keys()].filter((i) => terrain[i] !== SEA_TERRAIN && terrain[i] !== FOG_TERRAIN);
@@ -3329,6 +3393,24 @@ export class BoardRenderer {
     return { x: ((v.x + 1) / 2) * this.container.clientWidth, y: ((1 - v.y) / 2) * this.container.clientHeight };
   }
 
+  private registerBoardSprite(sprite: THREE.Sprite, baseW: number, baseH: number) {
+    sprite.scale.set(baseW, baseH, 1);
+    this.boardSprites.push({ sprite, baseW, baseH });
+  }
+
+  private syncBoardSpriteScales() {
+    if (!this.boardSprites.length) return;
+    const refDist = Math.max(8, this.fitDistance || 14);
+    const camPos = this.camera.position;
+    for (const item of this.boardSprites) {
+      const d = item.sprite.position.distanceTo(camPos);
+      // Dampen raw 1/d perspective blowup so foreground harbor/mission signs stay compact
+      // and never block tiles behind them while far signs remain legible.
+      const k = THREE.MathUtils.clamp(Math.pow(d / refDist, 0.72), 0.42, 1.12);
+      item.sprite.scale.set(item.baseW * k, item.baseH * k, 1);
+    }
+  }
+
   requestRender() {
     if (this.renderQueued || this.disposed) return;
     this.renderQueued = true;
@@ -3337,6 +3419,7 @@ export class BoardRenderer {
       if (this.disposed) return;
       const animating = this.updatePieces(t);
       this.controls.update(); // emits 'change' while damping, which queues the next frame
+      this.syncBoardSpriteScales();
       this.renderer.render(this.scene, this.camera);
       if (animating && !this.disposed) this.requestRender();
     });
@@ -3450,11 +3533,11 @@ export class BoardRenderer {
       const anchors: [number, number, number][] = sculpted
         ? [
             [dx, 0.24, dz],
-            [dx + ox * 0.14, 1.12, dz + oz * 0.14],
+            [dx + 0.11 * oz + 0.18 * ox, 0.78, dz - 0.11 * ox + 0.18 * oz],
           ]
         : [
             [dx, 0.05, dz],
-            [dx, 0.48, dz],
+            [dx, 0.44, dz],
           ];
       for (const [ax, ay, az] of anchors) {
         vProj.set(ax, ay, az).project(this.camera);
@@ -3617,7 +3700,7 @@ export class BoardRenderer {
   private attachRenderer(renderer: THREE.WebGPURenderer) {
     const backend = renderer.backend as { isWebGPUBackend?: boolean; device?: DeviceLike };
     this._backend = backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -3911,21 +3994,33 @@ export class BoardRenderer {
     };
 
     let n = 0;
+    let nRoadPlinth = 0;
     for (const piece of this.roadPieces.values()) {
+      const tr = Math.min(1, (now - piece.born) / DROP_MS);
+      const kr = Math.max(0.001, easeOutBack(tr));
+      const dropY = (1 - Math.min(1, tr * 1.4)) * 1.1;
+      const ownerHex = PLAYER_COLORS[piece.owner];
       if (this.glbRoads) {
-        const tr = Math.min(1, (now - piece.born) / DROP_MS);
         if (tr < 1) animating = true;
-        const kr = Math.max(0.001, easeOutBack(tr));
         q.setFromAxisAngle(up, piece.angle);
         s.set(kr, kr, kr);
-        p.set(piece.x, TOP + (1 - Math.min(1, tr * 1.4)) * 1.1, piece.z);
-        this.setBatchAt(this.glbRoads, n++, m.compose(p, q, s), color, PLAYER_COLORS[piece.owner]);
+        p.set(piece.x, TOP + 0.022 + dropY, piece.z);
+        this.setBatchAt(this.glbRoads, n++, m.compose(p, q, s), color, ownerHex);
+
+        p.set(piece.x, TOP + 0.016 + dropY, piece.z);
+        this.roadPlinthRims.setMatrixAt(nRoadPlinth, m.compose(p, q, s));
+        p.set(piece.x, TOP + 0.021 + dropY, piece.z);
+        this.roadPlinthFills.setMatrixAt(nRoadPlinth, m.compose(p, q, s));
+        this.roadPlinthFills.setColorAt(nRoadPlinth, color.setHex(ownerHex));
+        nRoadPlinth++;
       } else {
         placeProcedural(this.roads, n++, piece, TOP + 0.045);
       }
     }
     if (this.glbRoads) this.commitBatch(this.glbRoads, n);
     else this.commit(this.roads, n);
+    this.commit(this.roadPlinthRims, nRoadPlinth);
+    this.commit(this.roadPlinthFills, nRoadPlinth);
 
     let nbr = 0;
     let nbrFlags = 0;
@@ -4188,6 +4283,17 @@ export class BoardRenderer {
     let nc = 0;
     let nmGlb = 0;
     let nSmoke = 0;
+    let nVtxPlinth = 0;
+    const emitVertexPlinth = (x: number, z: number, dropY: number, scaleK: number, ownerHex: number) => {
+      qSub.identity();
+      s.set(scaleK, Math.min(1.08, scaleK), scaleK);
+      p.set(x, TOP + 0.018 + dropY, z);
+      this.vertexPlinthRims.setMatrixAt(nVtxPlinth, m.compose(p, qSub, s));
+      p.set(x, TOP + 0.025 + dropY, z);
+      this.vertexPlinthFills.setMatrixAt(nVtxPlinth, m.compose(p, qSub, s));
+      this.vertexPlinthFills.setColorAt(nVtxPlinth, color.setHex(ownerHex));
+      nVtxPlinth++;
+    };
     const flagPivot = this.pieceModels?.city.flagPivot ?? [-0.165, 0.6715, -0.005];
     const crownPivot = this.pieceModels?.metropolis.crownPivot ?? [0, 0.832, 0];
 
@@ -4226,12 +4332,14 @@ export class BoardRenderer {
       const ownerHex = PLAYER_COLORS[piece.owner];
 
       if (piece.city) {
+        emitVertexPlinth(piece.x, piece.z, dropY, kb * 1.15, ownerHex);
+        const pieceBaseY = TOP + 0.038 + dropY;
         const metroTrack = metroByVertex.get(vtx);
         if (metroTrack !== undefined && this.glbMetropolises) {
           const yaw = piece.angle + Math.PI / 2;
           q.setFromAxisAngle(up, yaw);
           s.set(kb, kb, kb);
-          p.set(piece.x, TOP + dropY, piece.z);
+          p.set(piece.x, pieceBaseY, piece.z);
           const trackHex = METROPOLIS_COLORS[metroTrack] ?? 0xffca3a;
           this.setBatchAt(this.glbMetropolises, nmGlb, m.compose(p, q, s), color, ownerHex, trackHex);
           if (this.glbMetroCrowns) {
@@ -4239,39 +4347,44 @@ export class BoardRenderer {
             piv.set(crownPivot[0] * kb, (crownPivot[1] + bobY) * kb, crownPivot[2] * kb).applyQuaternion(q);
             const spinYaw = yaw + (this._ecoMotion ? now * 0.00085 + vtx * 0.5 : vtx * 0.5);
             qSub.setFromAxisAngle(up, spinYaw);
-            p.set(piece.x + piv.x, TOP + dropY + piv.y, piece.z + piv.z);
+            p.set(piece.x + piv.x, pieceBaseY + piv.y, piece.z + piv.z);
             this.setBatchAt(this.glbMetroCrowns, nmGlb, m.compose(p, qSub, s), color, undefined, trackHex);
           }
           nmGlb++;
         } else if (this.glbCities) {
           const yaw = piece.angle + Math.PI / 2;
           q.setFromAxisAngle(up, yaw);
-          s.set(kb, kb, kb);
-          p.set(piece.x, TOP + dropY, piece.z);
+          const cs = kb * 1.06;
+          s.set(cs, cs, cs);
+          p.set(piece.x, pieceBaseY, piece.z);
           this.setBatchAt(this.glbCities, nc, m.compose(p, q, s), color, ownerHex);
           if (this.glbCityFlags) {
-            piv.set(flagPivot[0] * kb, flagPivot[1] * kb, flagPivot[2] * kb).applyQuaternion(q);
+            piv.set(flagPivot[0] * cs, flagPivot[1] * cs, flagPivot[2] * cs).applyQuaternion(q);
             const waveYaw = ecoActive ? Math.sin(now * 0.0046 + vtx * 1.7) * 0.19 : 0;
             const waveRoll = ecoActive ? Math.cos(now * 0.0062 + vtx * 1.1) * 0.06 : 0;
             euler.set(0, yaw + waveYaw, waveRoll);
             qSub.setFromEuler(euler);
-            p.set(piece.x + piv.x, TOP + dropY + piv.y, piece.z + piv.z);
+            p.set(piece.x + piv.x, pieceBaseY + piv.y, piece.z + piv.z);
             this.setBatchAt(this.glbCityFlags, nc, m.compose(p, qSub, s), color, ownerHex);
           }
-          emitChimneySmoke(piece.x, TOP + dropY, piece.z, q, kb, -0.005, 0.492, -0.075, vtx + 11);
+          emitChimneySmoke(piece.x, pieceBaseY, piece.z, q, cs, -0.005, 0.492, -0.075, vtx + 11);
           nc++;
         } else {
-          placeProcedural(this.cities, nc++, piece, TOP);
+          placeProcedural(this.cities, nc++, piece, pieceBaseY);
         }
       } else if (this.glbSettlements) {
+        emitVertexPlinth(piece.x, piece.z, dropY, kb, ownerHex);
+        const pieceBaseY = TOP + 0.038 + dropY;
         const yaw = piece.angle + Math.PI / 2;
         q.setFromAxisAngle(up, yaw);
-        s.set(kb, kb, kb);
-        p.set(piece.x, TOP + dropY, piece.z);
+        const ss = kb * 1.1;
+        s.set(ss, ss, ss);
+        p.set(piece.x, pieceBaseY, piece.z);
         this.setBatchAt(this.glbSettlements, ns++, m.compose(p, q, s), color, ownerHex);
-        emitChimneySmoke(piece.x, TOP + dropY, piece.z, q, kb, -0.121, 0.392, -0.026, vtx + 3);
+        emitChimneySmoke(piece.x, pieceBaseY, piece.z, q, ss, -0.121, 0.392, -0.026, vtx + 3);
       } else {
-        placeProcedural(this.settlements, ns++, piece, TOP);
+        emitVertexPlinth(piece.x, piece.z, dropY, kb * 0.96, ownerHex);
+        placeProcedural(this.settlements, ns++, piece, TOP + 0.036);
       }
     }
 
@@ -4297,10 +4410,11 @@ export class BoardRenderer {
       const scanYaw = ecoActive && k.active ? Math.sin(now * 0.0022 + vtx) * 0.065 : 0;
       const poiseY = ecoActive && k.active ? 1 + Math.sin(now * 0.0031 + vtx * 0.7) * 0.018 : 1;
       const ownerHex = PLAYER_COLORS[k.owner];
+      const dropY = (1 - Math.min(1, tk * 1.4)) * 1.1;
+      emitVertexPlinth(k.x, k.z, dropY, Math.max(0.001, easeOutBack(tk)) * 0.9, ownerHex);
       q.setFromAxisAngle(up, k.angle + scanYaw);
       s.set(sc, sc * poiseY, sc);
-      const dropY = (1 - Math.min(1, tk * 1.4)) * 1.1;
-      p.set(k.x, TOP + dropY, k.z);
+      p.set(k.x, TOP + 0.038 + dropY, k.z);
       m.compose(p, q, s);
       if (this.glbKnights) {
         this.setBatchAt(this.glbKnights, nk++, m, color, ownerHex);
@@ -4350,6 +4464,8 @@ export class BoardRenderer {
     } else {
       this.commit(this.knightBanners, nb);
     }
+    this.commit(this.vertexPlinthRims, nVtxPlinth);
+    this.commit(this.vertexPlinthFills, nVtxPlinth);
 
     if (this.glbMetropolises) {
       // Also render any standalone metropolis entry whose vertex was not in buildingPieces
@@ -4990,9 +5106,10 @@ export class BoardRenderer {
         else stdSpots.push([x, z]);
       });
 
+      const tokenScale = 1.11;
       const m = new THREE.Matrix4();
       const q = new THREE.Quaternion();
-      const s = new THREE.Vector3(1, 1, 1);
+      const s = new THREE.Vector3(tokenScale, tokenScale, tokenScale);
       const p = new THREE.Vector3();
       const color = new THREE.Color();
 
@@ -5032,10 +5149,10 @@ export class BoardRenderer {
         const labelMaterial = new THREE.MeshStandardMaterial({
           map: tex,
           transparent: true,
-          roughness: 0.58,
+          roughness: 0.54,
           depthWrite: false,
         });
-        const dialY = n === 6 || n === 8 ? TOP + 0.0518 : TOP + 0.0478;
+        const dialY = TOP + (n === 6 || n === 8 ? 0.0518 : 0.0478) * tokenScale + 0.0012;
         const label = new THREE.Mesh(sculptedDialLabelGeometry, labelMaterial);
         label.position.set(x, dialY, z);
         this.board.add(label);
@@ -5132,7 +5249,13 @@ export class BoardRenderer {
         this.harborSkiffs = skiffs;
       }
 
+      const signPostMat = std(0xc5933c, { roughness: 0.28, metalness: 0.82 });
+      const signPosts = this.instanced(harborSignPostGeometry, signPostMat, Math.max(1, harbors.length));
+      this.board.add(signPosts);
+      this.disposables.push(signPostMat, signPosts);
+
       const piv = new THREE.Vector3();
+      const qIdentity = new THREE.Quaternion();
       let nProps = 0;
       s.set(1, 1, 1);
       harbors.forEach((code, slot) => {
@@ -5199,19 +5322,26 @@ export class BoardRenderer {
           seed: slot * 4.3 + 31,
         });
 
+        // Mount harbor medallion on an aged-brass standard over the low customs gable (x=-0.11, z=-0.18),
+        // keeping 0.33m lateral clearance from the +0.22 lighthouse spire so y=0.78 never floats in mid-air!
+        piv.set(-0.11, 0, -0.18).applyQuaternion(q);
+        const signX = dock[0] + piv.x;
+        const signZ = dock[1] + piv.z;
+        signPosts.setMatrixAt(nProps, m.compose(p.set(signX, 0.52, signZ), qIdentity, s));
+
         nProps++;
 
         let tex = this.harborTextures.get(code);
         if (!tex) this.harborTextures.set(code, (tex = harborTexture(code)));
         const mat = new THREE.SpriteMaterial({ map: tex, depthTest: true });
         const label = new THREE.Sprite(mat);
-        label.scale.set(0.66, 0.66, 1);
-        // Raised to y=1.18 (+0.14 seaward) so bottom rim (0.85m) clears the 0.82m copper lighthouse dome & 0.80m banner!
-        label.position.set(dock[0] + ox * 0.14, 1.18, dock[1] + oz * 0.14);
+        this.registerBoardSprite(label, 0.52, 0.52);
+        label.position.set(signX, 0.78, signZ);
         this.board.add(label);
         this.disposables.push(mat);
       });
       this.commitBatch(batch, nProps);
+      this.commit(signPosts, nProps);
       if (banners) this.commit(banners, harborBannerSpots.length);
       if (beaconStatic) this.commit(beaconStatic, harborBeaconSpots.length);
       if (beaconGlow) this.commit(beaconGlow, harborBeaconSpots.length);
@@ -5251,8 +5381,8 @@ export class BoardRenderer {
       if (!tex) this.harborTextures.set(code, (tex = harborTexture(code)));
       const mat = new THREE.SpriteMaterial({ map: tex, depthTest: true });
       const label = new THREE.Sprite(mat);
-      label.scale.set(0.68, 0.68, 1);
-      label.position.set(dock[0], 0.48, dock[1]);
+      this.registerBoardSprite(label, 0.54, 0.54);
+      label.position.set(dock[0], 0.44, dock[1]);
       this.board.add(label);
       this.disposables.push(mat);
     });
@@ -5403,8 +5533,8 @@ export class BoardRenderer {
         if (!tex) this.fishingTextures.set(fg.number, (tex = fishingTexture(fg.number)));
         const badgeMat = new THREE.SpriteMaterial({ map: tex, depthTest: true });
         const badge = new THREE.Sprite(badgeMat);
-        badge.scale.set(0.68, 0.68, 1);
-        badge.position.set(sx, baseY + 0.56, sz);
+        this.registerBoardSprite(badge, 0.56, 0.56);
+        badge.position.set(sx, baseY + 0.52, sz);
         this.board.add(badge);
         this.disposables.push(badgeMat);
       }
@@ -5485,8 +5615,8 @@ export class BoardRenderer {
       if (!tex) this.fishingTextures.set(fg.number, (tex = fishingTexture(fg.number)));
       const badgeMat = new THREE.SpriteMaterial({ map: tex, depthTest: true });
       const badge = new THREE.Sprite(badgeMat);
-      badge.scale.set(0.68, 0.68, 1);
-      badge.position.set(sx, surfaceY + 0.44, sz);
+      this.registerBoardSprite(badge, 0.56, 0.56);
+      badge.position.set(sx, surfaceY + 0.42, sz);
       this.board.add(badge);
       this.disposables.push(badgeMat);
     }
@@ -5556,8 +5686,8 @@ export class BoardRenderer {
         this.tileSmokeSpots.push({ x: x + piv.x, y: baseY + piv.y, z: z + piv.z, seed: t * 3.7 + 41 });
 
         const badge = new THREE.Sprite(badgeMat);
-        badge.scale.set(1.04, 0.52, 1);
-        badge.position.set(x, baseY + 1.06, z);
+        this.registerBoardSprite(badge, 0.92, 0.46);
+        badge.position.set(x, baseY + 0.98, z);
         this.board.add(badge);
       });
 
@@ -5677,8 +5807,8 @@ export class BoardRenderer {
         this.registerShoalFishAt(x, baseY, z, yaw, shoalScale, (t * 0.31 + 0.14) % 1);
 
         const badge = new THREE.Sprite(badgeMat);
-        badge.scale.set(1.08, 0.54, 1);
-        badge.position.set(x, baseY + 0.64, z);
+        this.registerBoardSprite(badge, 0.96, 0.48);
+        badge.position.set(x, baseY + 0.6, z);
         this.board.add(badge);
       });
 
@@ -5841,8 +5971,8 @@ export class BoardRenderer {
         this.tileSmokeSpots.push({ x: sx + piv.x, y: spiceY + piv.y, z: sz + piv.z, seed: t * 2.9 + 53 });
 
         const badge = new THREE.Sprite(badgeMat);
-        badge.scale.set(1.02, 0.51, 1);
-        badge.position.set(sx, spiceY + 0.78, sz);
+        this.registerBoardSprite(badge, 0.92, 0.46);
+        badge.position.set(sx, spiceY + 0.72, sz);
         this.board.add(badge);
       });
 

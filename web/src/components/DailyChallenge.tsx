@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import type { Game } from '../game/controller';
 import {
   computeSetupAdvice,
@@ -632,20 +632,6 @@ export function SetupAdvisorOverlay(props: {
     });
   });
 
-  const panelWrapStyle = (): JSX.CSSProperties => ({
-    position: 'absolute',
-    top: '12px',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    display: 'flex',
-    'flex-direction': 'column',
-    'align-items': 'center',
-    gap: '6px',
-    'z-index': 18,
-    'pointer-events': 'none',
-    'max-width': 'calc(100vw - 24px)',
-  });
-
   return (
     <Show when={active()}>
       <>
@@ -720,7 +706,7 @@ export function SetupAdvisorOverlay(props: {
         </Show>
 
         {/* Top-center toggle pill + compact 3-item summary legend card */}
-        <div style={panelWrapStyle()}>
+        <div class="advisor-overlay">
           <button
             type="button"
             classList={{ on: enabled() }}

@@ -21,7 +21,7 @@ export const TIER_NAME: Record<Tier, string> = { Bronze: '青铜', Silver: '白�
 export const RESOURCES: Resource[] = ['Brick', 'Lumber', 'Wool', 'Grain', 'Ore'];
 export const RESOURCE_NAME: Record<Resource, string> = { Brick: '砖', Lumber: '木', Wool: '羊毛', Grain: '小麦', Ore: '矿石' };
 export const RESOURCE_SHORT: Record<Resource, string> = { Brick: '砖', Lumber: '木', Wool: '羊', Grain: '麦', Ore: '矿' };
-export const RESOURCE_CSS = ['#c0623a', '#2f7d4a', '#9fd27a', '#e2b74a', '#8a8f99'] as const;
+export const RESOURCE_CSS = ['#bd5630', '#236b3d', '#549c36', '#c68614', '#5c6675'] as const;
 
 export const COMMODITIES: Commodity[] = ['Paper', 'Cloth', 'Coin'];
 export const COMMODITY_NAME: Record<Commodity, string> = { Paper: '造纸', Cloth: '织布', Coin: '铸币' };

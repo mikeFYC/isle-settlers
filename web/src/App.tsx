@@ -333,15 +333,31 @@ export default function App() {
     let frame = 0;
     const fit = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => r.setInsets(measureInsets()));
+      frame = requestAnimationFrame(() => {
+        const insets = measureInsets();
+        r.setInsets(insets);
+        let safeTop = 54;
+        const w = window.innerWidth;
+        for (const sel of w <= 720 ? ['.topbar', '.players-panel'] : w <= 1120 ? ['.topbar'] : []) {
+          const el = document.querySelector<HTMLElement>(sel);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.height > 0) safeTop = Math.max(safeTop, Math.round(rect.bottom + 8));
+        }
+        document.documentElement.style.setProperty('--hud-top-safe', `${safeTop}px`);
+      });
     };
     const observer = new ResizeObserver(fit);
-    requestAnimationFrame(() => document.querySelectorAll('[data-inset]').forEach((el) => observer.observe(el)));
+    requestAnimationFrame(() => {
+      document.querySelectorAll('[data-inset], .topbar, .players-panel').forEach((el) => observer.observe(el));
+      fit();
+    });
     window.addEventListener('resize', fit);
     onCleanup(() => {
       observer.disconnect();
       window.removeEventListener('resize', fit);
       cancelAnimationFrame(frame);
+      document.documentElement.style.removeProperty('--hud-top-safe');
     });
   });
 
@@ -553,14 +569,6 @@ export default function App() {
               <button class="ghost" onClick={() => setRulesOpen(true)}>
                 {t('规则', 'Rules')}
               </button>
-              <button class="ghost" onClick={() => setShortcutsOpen(true)} title="快捷键与色盲无障碍设置 (?)">
-                ?
-              </button>
-              <LangToggle class="ghost" />
-              <BackdropToggle renderer={renderer()} class="ghost" />
-              <ThemeToggle renderer={renderer()} class="ghost" />
-              <MotionToggle renderer={renderer()} class="ghost" />
-              <SoundToggle class="ghost" />
               <button
                 class="ghost log-toggle"
                 onClick={() => {
@@ -575,6 +583,14 @@ export default function App() {
                   <span class="unread-badge">{g().unreadChat()}</span>
                 </Show>
               </button>
+              <button class="ghost" onClick={() => setShortcutsOpen(true)} title="快捷键与色盲无障碍设置 (?)">
+                ?
+              </button>
+              <LangToggle class="ghost" />
+              <BackdropToggle renderer={renderer()} class="ghost" />
+              <ThemeToggle renderer={renderer()} class="ghost" />
+              <MotionToggle renderer={renderer()} class="ghost" />
+              <SoundToggle class="ghost" />
             </header>
             <DiceView game={g()} />
             <PlayerList game={g()} />

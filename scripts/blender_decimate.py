@@ -31,7 +31,7 @@ from mathutils import Vector, Matrix, noise
 MATERIAL_PALETTE = {
     "Mat_Beach_Sand": ("#dec892", "#cab179", 0.80, 0.00, "#000000", 0.0),
     "Mat_Black_Hull": ("#262229", "#1a171c", 0.55, 0.00, "#000000", 0.0),
-    "Mat_Brick_Clay": ("#c45233", "#9e3b20", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Brick_Clay": ("#c9643b", "#a64b28", 0.64, 0.00, "#000000", 0.0),
     "Mat_Burlap_Sack": ("#b89358", "#997640", 0.85, 0.00, "#000000", 0.0),
     "Mat_Burlap_Patch": ("#8f6532", "#6e4b22", 0.88, 0.00, "#000000", 0.0),
     "Mat_Cactus_Green": ("#448c4f", "#316e3b", 0.62, 0.00, "#000000", 0.0),
@@ -128,12 +128,12 @@ MATERIAL_PALETTE = {
     "Mat_Cabin_Win_1": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.2),
     "Mat_Cabin_Win_2": ("#ffc466", "#ee8f28", 0.16, 0.00, "#ff9c28", 2.0),
     # 09-hills .. 17-harbor bespoke workshop materials
-    "Mat_Brick_Fired_Dark": ("#9c3c24", "#752916", 0.68, 0.00, "#000000", 0.0),
-    "Mat_Brick_Terracotta_Warm": ("#de7043", "#ba532a", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Brick_Fired_Dark": ("#a6482c", "#82351e", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Brick_Terracotta_Warm": ("#df7648", "#bd5930", 0.66, 0.00, "#000000", 0.0),
     "Mat_Clay_Ochre": ("#db7d42", "#b85e28", 0.74, 0.00, "#000000", 0.0),
-    "Mat_Clay_Raw": ("#cf6036", "#ab4520", 0.76, 0.00, "#000000", 0.0),
-    "Mat_Clay_Wet": ("#8f341d", "#692210", 0.45, 0.00, "#000000", 0.0),
-    "Mat_Hills_Terracotta": ("#c7633b", "#a34926", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Clay_Raw": ("#d2693e", "#ae4e28", 0.76, 0.00, "#000000", 0.0),
+    "Mat_Clay_Wet": ("#9c4026", "#752c17", 0.45, 0.00, "#000000", 0.0),
+    "Mat_Hills_Terracotta": ("#cc6b42", "#a8512e", 0.76, 0.00, "#000000", 0.0),
     "Mat_Kiln_Soot": ("#2b2523", "#1a1615", 0.90, 0.00, "#000000", 0.0),
     "Mat_Stone_Sandstone": ("#ba9b7c", "#99795b", 0.78, 0.00, "#000000", 0.0),
     "Mat_Kiln_Ember_Pulse": ("#ff7a24", "#ff4800", 0.25, 0.00, "#ff4800", 5.6),
@@ -148,9 +148,9 @@ MATERIAL_PALETTE = {
     "Mat_Glow_CandleCore": ("#ffe074", "#ffb028", 0.14, 0.00, "#ff7b08", 6.8),
     "Mat_Forest_Moss": ("#2f692b", "#204d1d", 0.84, 0.00, "#000000", 0.0),
     "Mat_Moss_Bright": ("#4d8a35", "#366625", 0.80, 0.00, "#000000", 0.0),
-    "Mat_Pine_Deep": ("#1c4a2a", "#12331c", 0.72, 0.00, "#000000", 0.0),
-    "Mat_Pine_Mid": ("#296336", "#1d4a27", 0.70, 0.00, "#000000", 0.0),
-    "Mat_Pine_Fresh": ("#3b8041", "#2a6330", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Pine_Deep": ("#245934", "#194024", 0.72, 0.00, "#000000", 0.0),
+    "Mat_Pine_Mid": ("#317340", "#23572f", 0.70, 0.00, "#000000", 0.0),
+    "Mat_Pine_Fresh": ("#438f4a", "#316e37", 0.68, 0.00, "#000000", 0.0),
     "Mat_Log_Heartwood": ("#d9a86c", "#b88349", 0.62, 0.00, "#000000", 0.0),
     "Mat_Log_RingDark": ("#8c5832", "#6e4324", 0.68, 0.00, "#000000", 0.0),
     "Mat_River_Rock": ("#565c63", "#3e434a", 0.58, 0.00, "#000000", 0.0),
@@ -653,6 +653,8 @@ def resolve_material_spec(mat):
 def layer_for_material(asset_name, mat_name):
     base = (mat_name or "").split(".")[0]
     if base == "Mat_Piece_Tintable":
+        return "tint"
+    if asset_name == "Piece_Road" and base == "Mat_Stone_Warm":
         return "tint"
     if asset_name == "Piece_Metropolis":
         if base == "Mat_Lapis_Mosaic":
@@ -1186,7 +1188,10 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     r, g, b = sr, sg, sb
                     alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.75) * 1.25)
             elif layer_role in ("tint", "track"):
-                lum = max(0.82, min(1.0, (0.90 + 0.10 * nval) * top_lift))
+                if key == "Mat_Stone_Warm":
+                    lum = max(0.76, min(1.0, (0.80 + 0.20 * nval) * top_lift))
+                else:
+                    lum = max(0.84, min(1.0, (0.90 + 0.10 * nval) * top_lift))
                 r, g, b = lum, lum, lum
             elif layer_role in ("glow", "coolglow"):
                 if src_col_layer is not None:
@@ -1261,7 +1266,14 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     r, g, b = r * ao * top_lift, g * ao * top_lift, b * ao * top_lift
                 r, g, b = min(1.0, r), min(1.0, g), min(1.0, b)
 
-            loop[col_layer] = (r, g, b, alpha)
+            # `bmesh.loops.layers.color` is BYTE_COLOR (sRGB storage); Blender's glTF exporter
+            # converts BYTE_COLOR from sRGB -> Scene Linear when writing glTF `COLOR_0`.
+            # Encode linear `(r, g, b)` to sRGB once here so exported `COLOR_0` has exact 1x linear albedo.
+            lin_to_srgb = lambda c: max(
+                0.0,
+                min(1.0, c * 12.92 if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055),
+            )
+            loop[col_layer] = (lin_to_srgb(r), lin_to_srgb(g), lin_to_srgb(b), alpha)
 
     if src_col_layer is not None:
         bm_out.loops.layers.color.remove(src_col_layer)

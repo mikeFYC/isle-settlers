@@ -178,6 +178,11 @@ export function TutorialCoach(props: { game: Game; onExitTutorial: () => void })
   };
 
   const topOffset = createMemo(() => {
+    const mobileOrTablet = typeof window !== 'undefined' && window.innerWidth <= 1120;
+    if (mobileOrTablet) {
+      if (props.game.dice()) return 'calc(var(--hud-top-safe, 208px) + 46px)';
+      return 'var(--hud-top-safe, 208px)';
+    }
     if (props.game.dice()) return '76px';
     if (progress().phaseType === 'SetupSettlement') return '48px';
     return '14px';

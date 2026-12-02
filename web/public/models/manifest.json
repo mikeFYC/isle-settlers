@@ -4,14 +4,14 @@
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 1117256
+      "bytes": 1154116
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 1199980
+      "bytes": 1259068
     }
   },
-  "totalBytes": 2317236,
+  "totalBytes": 2413184,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
