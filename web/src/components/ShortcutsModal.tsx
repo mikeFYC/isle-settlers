@@ -105,6 +105,12 @@ const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
     en: 'Cancel Mode / Close Modal',
   },
   {
+    keys: ['+', '-', '0'],
+    sep: '/',
+    zh: '放大微距 / 缩小 / 复位视角（滚轮指向缩放、右键平移）',
+    en: 'Macro Zoom In / Out / Reset (Wheel to cursor, Right-drag pan)',
+  },
+  {
     keys: ['←', '→'],
     sep: '/',
     zh: '回放模式单步后退 / 前进',

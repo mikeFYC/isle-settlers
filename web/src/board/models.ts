@@ -10,6 +10,7 @@
 //   `InstancedMesh` pipelines run with zero stride/integer quirks.
 
 import * as THREE from 'three/webgpu';
+import { MODEL_PACK_VERSION } from './model-version';
 
 export interface AssetLayers {
   static?: THREE.BufferGeometry;
@@ -205,7 +206,7 @@ let cachedTilesPromise: Promise<TileModelSet | null> | null = null;
 function modelUrl(file: string): string {
   const base = import.meta.env.BASE_URL || '/';
   const prefix = base.endsWith('/') ? base : `${base}/`;
-  return `${prefix}models/${file}`;
+  return `${prefix}models/${file}?v=${MODEL_PACK_VERSION}`;
 }
 
 function asVec3Tuple(raw: unknown, fallback: [number, number, number]): [number, number, number] {

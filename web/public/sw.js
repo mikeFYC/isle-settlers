@@ -1,5 +1,5 @@
 // Zero-dependency Service Worker for Isle Settlers offline single-player & DIY Workshop.
-const CACHE_NAME = 'isle-settlers-v2';
+const CACHE_NAME = 'isle-settlers-v3';
 const SHELL_FILES = ['./', './index.html', './isle-icon.svg', './manifest.webmanifest'];
 
 function getScopePath() {

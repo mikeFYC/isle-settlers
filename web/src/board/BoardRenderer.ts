@@ -1389,7 +1389,7 @@ export class BoardRenderer {
   private readonly scene = new THREE.Scene();
   private readonly bgColor = new THREE.Color(SKY);
   private readonly fogObj = new THREE.Fog(SKY, 22, 60);
-  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 190);
+  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.06, 190);
   private readonly controls: OrbitControls;
   private readonly board = new THREE.Group();
   private readonly glbPiecesGroup = new THREE.Group();
@@ -1592,10 +1592,14 @@ export class BoardRenderer {
     // Bound to the container (not the canvas) so a renderer swap keeps input working.
     this.controls = new OrbitControls(this.camera, container);
     this.controls.enableDamping = true;
-    this.controls.enablePan = false;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = false;
+    this.controls.zoomToCursor = true;
+    this.controls.zoomSpeed = 1.2;
     this.controls.minPolarAngle = 0.15;
-    this.controls.maxPolarAngle = 1.2;
+    this.controls.maxPolarAngle = 1.32;
     this.controls.addEventListener('change', () => {
+      this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, -0.05, TOP + 0.35);
       this.wakeEco(4500);
       this.requestRender();
     });
@@ -2144,6 +2148,20 @@ export class BoardRenderer {
   resetView(): void {
     this.controls.target.set(0, 0, 0);
     this.camera.position.copy(CAMERA_DIR).multiplyScalar(this.fitDistance || 14);
+    this.controls.update();
+    this.wakeEco();
+    this.requestRender();
+  }
+
+  /** Zooms in (`factor < 1`, e.g. `0.72`) or out (`factor > 1`, e.g. `1.38`) around `controls.target`. */
+  zoomBy(factor: number): void {
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const curDist = offset.length();
+    if (curDist <= 1e-4) return;
+    const minD = this.controls.minDistance || 1.35;
+    const maxD = this.controls.maxDistance || (this.fitDistance || 14) * 1.65;
+    const nextDist = THREE.MathUtils.clamp(curDist * factor, minD, maxD);
+    this.camera.position.copy(this.controls.target).addScaledVector(offset.normalize(), nextDist);
     this.controls.update();
     this.wakeEco();
     this.requestRender();
@@ -2806,6 +2824,7 @@ export class BoardRenderer {
   /** Rebuilds tiles, number tokens, decorations and harbors for a new map. */
   setBoard(data: BoardData, topology: Topology) {
     if (topology !== this.topology) this.setTopology(topology);
+    this.controls.target.set(0, 0, 0);
     this.camera.position.copy(CAMERA_DIR).multiplyScalar(this.fitDistance || 14);
     this.controls.update();
     this.roadPieces.clear();
@@ -2921,6 +2940,10 @@ export class BoardRenderer {
         if (!matching.length) continue;
 
         const batch = this.createLayeredBatch(tileEntry, matching.length, this.board, this.disposables);
+        if (code === 1 && batch.static) {
+          // Prevent clustered multi-tier pine trees from casting dark self-shadow blotches onto lower boughs
+          batch.static.receiveShadow = false;
+        }
         const rotors =
           tileEntry.rotor && this.instanced(tileEntry.rotor, this.glbStaticMaterial, matching.length);
         const rotorSpots: RotorSpot[] = [];
@@ -3405,8 +3428,8 @@ export class BoardRenderer {
     for (const item of this.boardSprites) {
       const d = item.sprite.position.distanceTo(camPos);
       // Dampen raw 1/d perspective blowup so foreground harbor/mission signs stay compact
-      // and never block tiles behind them while far signs remain legible.
-      const k = THREE.MathUtils.clamp(Math.pow(d / refDist, 0.72), 0.42, 1.12);
+      // and shrink out of the way during close-up macro piece inspection.
+      const k = THREE.MathUtils.clamp(Math.pow(d / refDist, 0.72), 0.28, 1.12);
       item.sprite.scale.set(item.baseW * k, item.baseH * k, 1);
     }
   }
@@ -3625,7 +3648,7 @@ export class BoardRenderer {
   };
 
   private onPointerDown = (ev: PointerEvent) => {
-    this.pointerDown = { x: ev.clientX, y: ev.clientY, t: performance.now() };
+    this.pointerDown = ev.button === 0 && ev.isPrimary ? { x: ev.clientX, y: ev.clientY, t: performance.now() } : null;
     this.dragging = false;
     this.wakeEco(6000);
 
@@ -6066,14 +6089,17 @@ export class BoardRenderer {
     const shiftX = Math.min(left, w - safeW) + safeW / 2 - w / 2;
     const shiftY = Math.min(top, h - safeH) + safeH / 2 - h / 2;
     this.camera.setViewOffset(w, h, -shiftX, -shiftY, w, h);
-    // Keep the user's viewing angle and relative zoom across refits.
-    const current = this.camera.position.length();
+    // Keep the user's focus target, viewing angle, and relative zoom across refits.
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const current = offset.length();
     const zoom = this.fitDistance > 0 && current > 0 ? current / this.fitDistance : 1;
-    const dir = current > 0 && this.fitDistance > 0 ? this.camera.position.clone().normalize() : CAMERA_DIR;
+    const dir = current > 0 && this.fitDistance > 0 ? offset.normalize() : CAMERA_DIR;
     this.fitDistance = distance;
-    this.camera.position.copy(dir).multiplyScalar(distance * zoom);
-    this.controls.minDistance = distance * 0.45;
-    this.controls.maxDistance = distance * 1.6;
+    this.controls.maxTargetRadius = Math.hypot(this.extent.x, this.extent.z) * 0.95;
+    this.controls.minDistance = 1.35;
+    this.controls.maxDistance = Math.max(distance * 1.65, 18);
+    const nextDist = THREE.MathUtils.clamp(distance * zoom, this.controls.minDistance, this.controls.maxDistance);
+    this.camera.position.copy(this.controls.target).addScaledVector(dir, nextDist);
     this.updateFogBounds();
     this.camera.updateProjectionMatrix();
     this.controls.update();

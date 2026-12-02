@@ -43,7 +43,7 @@ MATERIAL_PALETTE = {
     "Mat_Fields_Base": ("#e3b849", "#c9992e", 0.74, 0.00, "#000000", 0.0),
     "Mat_Fog_Cloud": ("#e6f2fa", "#cde0ed", 0.90, 0.00, "#000000", 0.0),
     "Mat_Fog_Sea": ("#8eb0c6", "#7396ad", 0.35, 0.00, "#000000", 0.0),
-    "Mat_Forest_Base": ("#2e7a46", "#215c34", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Forest_Base": ("#409652", "#2f753e", 0.72, 0.00, "#000000", 0.0),
     "Mat_Gold_Nugget": ("#ffd242", "#e6a817", 0.22, 0.92, "#593d00", 0.22),
     "Mat_Gold_Antique": ("#d48a17", "#ad660b", 0.33, 0.88, "#2e1a00", 0.07),
     "Mat_Gold_Valley": ("#7d5e36", "#614726", 0.78, 0.00, "#000000", 0.0),
@@ -62,8 +62,8 @@ MATERIAL_PALETTE = {
     "Mat_Palm_Leaf": ("#4d9946", "#357830", 0.58, 0.00, "#000000", 0.0),
     "Mat_Pasture_Base": ("#8ac466", "#6ea84c", 0.75, 0.00, "#000000", 0.0),
     "Mat_Piece_Tintable": ("#ffffff", "#ebebeb", 0.38, 0.00, "#000000", 0.0),
-    "Mat_Pine_Dark": ("#1c5932", "#144224", 0.70, 0.00, "#000000", 0.0),
-    "Mat_Pine_Light": ("#33854e", "#24693b", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Pine_Dark": ("#348549", "#266837", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Pine_Light": ("#58b862", "#42964c", 0.64, 0.00, "#000000", 0.0),
     "Mat_Plaster_Cream": ("#f4eee1", "#e2d7c3", 0.72, 0.00, "#000000", 0.0),
     "Mat_Robber_Cloak": ("#38343b", "#272429", 0.76, 0.00, "#000000", 0.0),
     "Mat_Robber_Mantle": ("#564942", "#3d332e", 0.70, 0.00, "#000000", 0.0),
@@ -146,11 +146,11 @@ MATERIAL_PALETTE = {
     "Mat_Slate_Shingle": ("#525a66", "#3c434d", 0.58, 0.00, "#000000", 0.0),
     "Mat_Shingle_Warm": ("#6e6055", "#54483f", 0.62, 0.00, "#000000", 0.0),
     "Mat_Glow_CandleCore": ("#ffe074", "#ffb028", 0.14, 0.00, "#ff7b08", 6.8),
-    "Mat_Forest_Moss": ("#2f692b", "#204d1d", 0.84, 0.00, "#000000", 0.0),
-    "Mat_Moss_Bright": ("#4d8a35", "#366625", 0.80, 0.00, "#000000", 0.0),
-    "Mat_Pine_Deep": ("#245934", "#194024", 0.72, 0.00, "#000000", 0.0),
-    "Mat_Pine_Mid": ("#317340", "#23572f", 0.70, 0.00, "#000000", 0.0),
-    "Mat_Pine_Fresh": ("#438f4a", "#316e37", 0.68, 0.00, "#000000", 0.0),
+    "Mat_Forest_Moss": ("#52a844", "#3d8632", 0.78, 0.00, "#000000", 0.0),
+    "Mat_Moss_Bright": ("#76c84e", "#5aa339", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Pine_Deep": ("#3a9450", "#2c763e", 0.66, 0.00, "#000000", 0.0),
+    "Mat_Pine_Mid": ("#50b560", "#3d944b", 0.64, 0.00, "#000000", 0.0),
+    "Mat_Pine_Fresh": ("#6ed66c", "#54b355", 0.62, 0.00, "#000000", 0.0),
     "Mat_Log_Heartwood": ("#d9a86c", "#b88349", 0.62, 0.00, "#000000", 0.0),
     "Mat_Log_RingDark": ("#8c5832", "#6e4324", 0.68, 0.00, "#000000", 0.0),
     "Mat_River_Rock": ("#565c63", "#3e434a", 0.58, 0.00, "#000000", 0.0),
@@ -222,7 +222,7 @@ MATERIAL_PALETTE = {
     "Mat_Granite_Ochre": ("#96836b", "#75634e", 0.75, 0.00, "#000000", 0.0),
     "Mat_Wood_Cedar": ("#a67246", "#845531", 0.60, 0.00, "#000000", 0.0),
     "Mat_Wood_Oak_Dark": ("#5c3c25", "#422918", 0.70, 0.00, "#000000", 0.0),
-    "Mat_Alpine_Pine": ("#2e5c38", "#1d3f25", 0.74, 0.00, "#000000", 0.0),
+    "Mat_Alpine_Pine": ("#3f874e", "#2d683a", 0.68, 0.00, "#000000", 0.0),
     "Mat_Alpine_Massif": ("#ffffff", "#ffffff", 0.72, 0.00, "#000000", 0.0),
     "Mat_Beacon_Core": ("#fff59e", "#ffd24d", 0.12, 0.00, "#ffa014", 6.8),
     "Mat_Beacon_Ember": ("#b84814", "#802b06", 0.30, 0.00, "#ff5b00", 2.2),
@@ -387,8 +387,8 @@ MATERIAL_PALETTE = {
     "Mat_Pine_Bark": ("#5e3b24", "#402615", 0.82, 0.00, "#000000", 0.0),
     "Mat_Pine_HeartLight": ("#f2d7a4", "#dcba7e", 0.62, 0.00, "#000000", 0.0),
     "Mat_Pine_RingDark": ("#b8783c", "#945c28", 0.66, 0.00, "#000000", 0.0),
-    "Mat_Pine_NeedleBright": ("#2e8f46", "#1e6931", 0.58, 0.00, "#000000", 0.0),
-    "Mat_Pine_NeedleDeep": ("#1d6330", "#134520", 0.62, 0.00, "#000000", 0.0),
+    "Mat_Pine_NeedleBright": ("#4eb85f", "#389147", 0.56, 0.00, "#000000", 0.0),
+    "Mat_Pine_NeedleDeep": ("#388c4a", "#286d37", 0.60, 0.00, "#000000", 0.0),
     "Mat_Rattan_Gold": ("#cca055", "#a87c36", 0.72, 0.00, "#000000", 0.0),
     "Mat_Rattan_Dark": ("#9e7030", "#7a531e", 0.76, 0.00, "#000000", 0.0),
     "Mat_Pasture_Grass": ("#4e9936", "#377323", 0.78, 0.00, "#000000", 0.0),
@@ -514,6 +514,22 @@ FACETED_MATERIALS = {
     "Mat_Ore_SlateDark",
     "Mat_Crystal_Outer",
     "Mat_Sapphire_Rune",
+}
+
+FOLIAGE_MATERIALS = {
+    "Mat_Pine_Deep",
+    "Mat_Pine_Mid",
+    "Mat_Pine_Fresh",
+    "Mat_Pine_Dark",
+    "Mat_Pine_Light",
+    "Mat_Alpine_Pine",
+    "Mat_Pine_NeedleBright",
+    "Mat_Pine_NeedleDeep",
+    "Mat_Forest_Moss",
+    "Mat_Moss_Bright",
+    "Mat_Forest_Base",
+    "Mat_Palm_Leaf",
+    "Mat_Palm_Frond",
 }
 
 FINE_DETAIL_ASSETS = {
@@ -1127,7 +1143,7 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
     bm_out.from_mesh(tmp_obj.data)
     bmesh.ops.triangulate(bm_out, faces=bm_out.faces)
     if layer_role not in ("veil", "beam"):
-        sharp_deg = 20.0 if key in FACETED_MATERIALS else 44.0
+        sharp_deg = 20.0 if key in FACETED_MATERIALS else (28.0 if key in FOLIAGE_MATERIALS else 44.0)
         sharp_edges = [
             e for e in bm_out.edges
             if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(sharp_deg)
@@ -1251,6 +1267,18 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                 r = min(1.0, r * facet_shade + spec * 0.45)
                 g = min(1.0, g * facet_shade + spec * 0.78)
                 b = min(1.0, b * facet_shade + spec)
+            elif key in FOLIAGE_MATERIALS:
+                # Sunlit miniature woodland canopy: crown-height tip highlight + subsurface wrap lift
+                mix_f = nval * 0.50
+                r = main_lin[0] * (1.0 - mix_f) + alt_lin[0] * mix_f
+                g = main_lin[1] * (1.0 - mix_f) + alt_lin[1] * mix_f
+                b = main_lin[2] * (1.0 - mix_f) + alt_lin[2] * mix_f
+                crown_u = max(0.0, min(1.0, (co.z - 0.23) / 0.42))
+                foliage_lift = (0.98 + 0.16 * crown_u) * (1.02 + 0.10 * max(0.0, fnz) + 0.14 * max(0.0, -fnz))
+                sun_rim = 0.04 * ndotl * crown_u
+                r = min(1.0, r * foliage_lift + sun_rim * 0.85)
+                g = min(1.0, g * foliage_lift + sun_rim * 1.15)
+                b = min(1.0, b * foliage_lift + sun_rim * 0.35)
             else:
                 r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
                 g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)

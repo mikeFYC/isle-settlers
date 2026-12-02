@@ -1,17 +1,18 @@
 {
   "version": 1,
+  "hash": "43b586d402",
   "compression": "EXT_meshopt_compression",
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 1154116
+      "bytes": 1154312
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 1259068
+      "bytes": 1269720
     }
   },
-  "totalBytes": 2413184,
+  "totalBytes": 2424032,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",

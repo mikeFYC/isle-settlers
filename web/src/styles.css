@@ -323,6 +323,27 @@ button.on {
   pointer-events: none;
 }
 
+.zoom-dock {
+  position: absolute;
+  right: var(--gutter);
+  bottom: max(38px, var(--hud-bottom-safe, 108px));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+  z-index: 15;
+}
+
+.zoom-dock button.icon {
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--surface-subtle);
+  border-color: var(--divider-line);
+}
+
 .loading {
   position: absolute;
   inset: 0;

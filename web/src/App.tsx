@@ -345,6 +345,10 @@ export default function App() {
           if (rect.height > 0) safeTop = Math.max(safeTop, Math.round(rect.bottom + 8));
         }
         document.documentElement.style.setProperty('--hud-top-safe', `${safeTop}px`);
+        const hb = document.querySelector<HTMLElement>('.handbar-wrap');
+        const hbRect = hb?.getBoundingClientRect();
+        const safeBottom = hbRect && hbRect.height > 0 ? Math.max(44, Math.round(window.innerHeight - hbRect.top + 10)) : 44;
+        document.documentElement.style.setProperty('--hud-bottom-safe', `${safeBottom}px`);
       });
     };
     const observer = new ResizeObserver(fit);
@@ -358,6 +362,7 @@ export default function App() {
       window.removeEventListener('resize', fit);
       cancelAnimationFrame(frame);
       document.documentElement.style.removeProperty('--hud-top-safe');
+      document.documentElement.style.removeProperty('--hud-bottom-safe');
     });
   });
 
@@ -395,6 +400,23 @@ export default function App() {
     if (e.key === 'r' || e.key === 'R') {
       setRulesOpen(!rulesOpen());
       return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        renderer()?.zoomBy(0.72);
+        return;
+      }
+      if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        renderer()?.zoomBy(1.38);
+        return;
+      }
+      if (e.key === '0') {
+        e.preventDefault();
+        renderer()?.resetView();
+        return;
+      }
     }
     const g = game();
     if (!g) return;
@@ -612,6 +634,35 @@ export default function App() {
               onExplorers={() => setExplorersOpen(true)}
               onDevCard={(c) => playDevCard(g(), c)}
             />
+            <div class="zoom-dock panel" role="group" aria-label={t('视角缩放控制', 'Camera Zoom Controls')}>
+              <button
+                type="button"
+                class="icon"
+                onClick={() => renderer()?.zoomBy(0.7)}
+                title={t('放大视角 (+)，滚轮对准任意棋子可微距直达，右键或双指拖动平移棋盘', 'Zoom in (+) · Scroll at any piece for macro view, right-drag / 2-finger pan')}
+                aria-label={t('放大视角', 'Zoom in')}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                class="icon"
+                onClick={() => renderer()?.zoomBy(1.42)}
+                title={t('缩小视角 (−)', 'Zoom out (−)')}
+                aria-label={t('缩小视角', 'Zoom out')}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                class="icon"
+                onClick={() => renderer()?.resetView()}
+                title={t('复位全景视角 (0)', 'Reset full-board view (0)')}
+                aria-label={t('复位全景视角', 'Reset view')}
+              >
+                ⟲
+              </button>
+            </div>
             <Flights game={g()} />
             <SeatSpeechBubbles bubbles={g().bubbles()} />
             <TileTooltip game={g()} />
