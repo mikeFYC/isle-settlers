@@ -207,13 +207,13 @@ export function DailyChallengeModal(props: {
             class="profile-card"
             style={{
               border: rec().won
-                ? '1px solid rgba(70, 167, 88, 0.5)'
-                : '1px solid rgba(255, 255, 255, 0.12)',
-              background: rec().won ? 'rgba(70, 167, 88, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                ? '1px solid rgba(35, 130, 61, 0.45)'
+                : '1px solid var(--divider-line)',
+              background: rec().won ? 'rgba(35, 130, 61, 0.1)' : 'var(--surface-subtle)',
             }}
           >
             <div class="row" style={{ 'justify-content': 'space-between' }}>
-              <span style={{ 'font-weight': 700, color: rec().won ? '#6ee787' : 'var(--text)' }}>
+              <span style={{ 'font-weight': 700, color: rec().won ? 'var(--ok)' : 'var(--text)' }}>
                 {rec().won ? '🏆 今日已获胜！' : '⚔️ 今日最佳记录'}
               </span>
               <span class="muted small">已挑战 {rec().attempts} 次</span>
@@ -232,7 +232,7 @@ export function DailyChallengeModal(props: {
                 margin: '4px 0 0',
                 padding: '8px 10px',
                 'border-radius': '8px',
-                background: 'rgba(0, 0, 0, 0.28)',
+                background: 'var(--surface-sunken)',
                 'font-family': 'inherit',
                 'font-size': '12px',
                 'white-space': 'pre-wrap',
@@ -250,7 +250,7 @@ export function DailyChallengeModal(props: {
           class="profile-card"
           style={{
             gap: '8px',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
+            border: '1px solid var(--divider-line)',
           }}
         >
           <div class="row" style={{ 'justify-content': 'space-between', 'align-items': 'center' }}>
@@ -277,8 +277,8 @@ export function DailyChallengeModal(props: {
                 style={{
                   padding: '10px 12px',
                   'border-radius': '8px',
-                  background: 'rgba(0, 0, 0, 0.2)',
-                  border: '1px dashed rgba(255, 255, 255, 0.14)',
+                  background: 'var(--surface-sunken)',
+                  border: '1px dashed var(--panel-border)',
                   'text-align': 'center',
                 }}
               >
@@ -307,8 +307,8 @@ export function DailyChallengeModal(props: {
                       style={{
                         padding: '12px',
                         'border-radius': '8px',
-                        background: 'rgba(0, 0, 0, 0.2)',
-                        border: '1px dashed rgba(240, 180, 41, 0.26)',
+                        background: 'var(--surface-sunken)',
+                        border: '1px dashed rgba(201, 131, 18, 0.35)',
                         'text-align': 'center',
                       }}
                     >
@@ -321,8 +321,8 @@ export function DailyChallengeModal(props: {
                       'max-height': '210px',
                       'overflow-y': 'auto',
                       'border-radius': '8px',
-                      border: '1px solid rgba(255, 255, 255, 0.07)',
-                      background: 'rgba(0, 0, 0, 0.18)',
+                      border: '1px solid var(--divider-line)',
+                      background: 'var(--input-bg)',
                     }}
                   >
                     <table
@@ -447,9 +447,9 @@ export function DailyChallengeModal(props: {
                                     'font-size': '11.5px',
                                     'font-weight': 600,
                                     background: entry.won
-                                      ? 'rgba(70, 167, 88, 0.2)'
-                                      : 'rgba(255, 255, 255, 0.08)',
-                                    color: entry.won ? '#6ee787' : 'var(--muted)',
+                                      ? 'rgba(35, 130, 61, 0.14)'
+                                      : 'var(--surface-sunken)',
+                                    color: entry.won ? 'var(--ok)' : 'var(--muted)',
                                   }}
                                 >
                                   {entry.won ? '获胜' : '惜败'}
@@ -732,9 +732,9 @@ export function SetupAdvisorOverlay(props: {
               padding: '5px 13px',
               'font-size': '12.5px',
               'font-weight': 600,
-              background: enabled() ? 'rgba(240, 180, 41, 0.22)' : 'var(--panel-solid)',
+              background: enabled() ? 'rgba(234, 176, 52, 0.24)' : 'var(--panel-solid)',
               'backdrop-filter': 'blur(8px)',
-              'box-shadow': '0 4px 14px rgba(0, 0, 0, 0.3)',
+              'box-shadow': '0 4px 14px rgba(42, 30, 16, 0.14)',
             }}
           >
             🧭 选点参谋{enabled() ? ' · 已开启' : ''}
@@ -752,7 +752,7 @@ export function SetupAdvisorOverlay(props: {
                 gap: '5px',
                 width: 'min(360px, calc(100vw - 24px))',
                 'pointer-events': 'none',
-                'box-shadow': '0 8px 24px rgba(0, 0, 0, 0.35)',
+                'box-shadow': '0 8px 24px rgba(42, 30, 16, 0.16)',
               }}
             >
               <For each={advice()}>

@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import type { BoardRenderer, BoardData, BoardTheme } from '../board/BoardRenderer';
+import type { BoardBackdrop, BoardRenderer, BoardData, BoardTheme } from '../board/BoardRenderer';
 import { EMPTY, loadEngine, previewCustomMap, topology, type Topology } from '../engine';
 import { boardData } from '../game/controller';
 import { RESOURCES, RESOURCE_SHORT } from '../game/text';
@@ -171,6 +171,17 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
   const [canvasMode, setCanvasMode] = createSignal<WorkshopCanvasMode>(initial3DSupported ? '3d' : '2d');
   const [webglUnavailable, setWebglUnavailable] = createSignal<boolean>(!initial3DSupported);
   const [boardTheme, setBoardTheme] = createSignal<BoardTheme>('day');
+  const [boardBackdrop, setBoardBackdrop] = createSignal<BoardBackdrop>(
+    (() => {
+      try {
+        const v = localStorage.getItem('isle.backdrop');
+        if (v === 'walnut' || v === 'chart' || v === 'horizon') return v;
+      } catch {
+        // ignore
+      }
+      return 'walnut';
+    })(),
+  );
   const [rendererReady, setRendererReady] = createSignal<boolean>(false);
   const [hovered3DTile, setHovered3DTile] = createSignal<number | null>(null);
   let stage3DHostRef: HTMLDivElement | undefined;
@@ -554,8 +565,10 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
         }
         localRenderer = r;
         rendererRef = r;
+        r.setBackdrop(boardBackdrop());
         r.setTheme(boardTheme());
         setBoardTheme(r.theme);
+        setBoardBackdrop(r.backdrop);
         r.onWorkshopPaintTile = (tile, isDrag) => paintTile(tile, isDrag);
         r.onPickHarbor = (slot) => paintHarbor(slot);
         r.onHoverTile = (hover) => setHovered3DTile(hover ? hover.tile : null);
@@ -570,10 +583,12 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
       });
   });
 
-  // Sync lighting theme with 3D renderer
+  // Sync lighting theme & backdrop style with 3D renderer
   createEffect(() => {
     const th = boardTheme();
+    const bd = boardBackdrop();
     if (rendererReady() && rendererRef) {
+      rendererRef.setBackdrop(bd);
       rendererRef.setTheme(th);
     }
   });
@@ -765,7 +780,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           gap: 8px 12px;
           align-items: center;
           padding: 10px 12px;
-          background: rgba(255, 255, 255, 0.04);
+          background: var(--surface-subtle);
           border: 1px solid var(--panel-border);
           border-radius: 10px;
         }
@@ -784,7 +799,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           position: relative;
           border-radius: 12px;
           border: 1px solid var(--panel-border);
-          background: radial-gradient(circle at 50% 45%, #16516d 0%, #0b2c3d 75%, #071e2b 100%);
+          background: var(--surface-subtle);
           padding: 8px;
           user-select: none;
           touch-action: none;
@@ -800,8 +815,8 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           gap: 6px 10px;
           padding: 4px 6px;
           border-radius: 9px;
-          background: rgba(8, 22, 32, 0.68);
-          border: 1px solid rgba(255, 255, 255, 0.1);
+          background: var(--panel);
+          border: 1px solid var(--panel-border);
           backdrop-filter: blur(8px);
           z-index: 3;
         }
@@ -811,8 +826,8 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           height: 446px;
           border-radius: 9px;
           overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          background: #0a2535;
+          border: 1px solid var(--panel-border);
+          background: var(--surface-sunken);
         }
         .diy-3d-stage {
           width: 100%;
@@ -830,9 +845,10 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           padding: 4px 10px;
           border-radius: 999px;
           font-size: 12px;
-          color: #f4f7fb;
-          background: rgba(9, 24, 36, 0.78);
-          border: 1px solid rgba(255, 255, 255, 0.16);
+          color: var(--text);
+          background: var(--panel);
+          border: 1px solid var(--panel-border);
+          box-shadow: 0 4px 12px rgba(42, 30, 16, 0.12);
           backdrop-filter: blur(6px);
           pointer-events: none;
           z-index: 2;
@@ -842,6 +858,9 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           width: 100%;
           max-height: 446px;
           height: auto;
+          border-radius: 9px;
+          border: 1px solid var(--panel-border);
+          background: radial-gradient(circle at 50% 45%, #e6f4fa 0%, #cae8f4 75%, #b4dcf0 100%);
         }
         .diy-hex {
           cursor: pointer;
@@ -865,7 +884,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
         .diy-box {
           padding: 10px 12px;
           border-radius: 10px;
-          background: rgba(255, 255, 255, 0.04);
+          background: var(--surface-subtle);
           border: 1px solid var(--panel-border);
           display: flex;
           flex-direction: column;
@@ -886,7 +905,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           width: 12px;
           height: 12px;
           border-radius: 3px;
-          border: 1px solid rgba(255,255,255,0.35);
+          border: 1px solid rgba(28, 36, 44, 0.28);
           flex: none;
         }
         .diy-pips-row {
@@ -901,23 +920,23 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
           gap: 4px;
           padding: 3px 7px;
           border-radius: 7px;
-          background: rgba(255, 255, 255, 0.06);
+          background: var(--surface-sunken);
           font-size: 12px;
           font-variant-numeric: tabular-nums;
         }
         .diy-status-ok {
-          color: #6ee787;
+          color: var(--ok);
           font-weight: 600;
           font-size: 13px;
         }
         .diy-status-err {
-          color: #ff7b7e;
+          color: var(--danger);
           font-size: 12.5px;
           margin: 0;
           padding-left: 18px;
         }
         .diy-status-warn {
-          color: #f7c64a;
+          color: #9e6206;
           font-size: 12px;
           margin: 0;
           padding-left: 18px;
@@ -938,7 +957,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
         .diy-select {
           font: inherit;
           color: var(--text);
-          background: var(--button);
+          background: var(--input-bg);
           border: 1px solid var(--panel-border);
           border-radius: 8px;
           padding: 6px 10px;
@@ -1038,6 +1057,26 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
 
               <Show when={canvasMode() === '3d'}>
                 <div class="row" style={{ gap: '6px' }}>
+                  <div class="seg small" title="切换 3D 沙盘桌案/海图/远海背景">
+                    <button
+                      classList={{ on: boardBackdrop() === 'walnut' }}
+                      onClick={() => setBoardBackdrop('walnut')}
+                    >
+                      桌案
+                    </button>
+                    <button
+                      classList={{ on: boardBackdrop() === 'chart' }}
+                      onClick={() => setBoardBackdrop('chart')}
+                    >
+                      海图
+                    </button>
+                    <button
+                      classList={{ on: boardBackdrop() === 'horizon' }}
+                      onClick={() => setBoardBackdrop('horizon')}
+                    >
+                      远海
+                    </button>
+                  </div>
                   <div class="seg small" title="切换 3D 沙盘昼夜光照氛围">
                     <button
                       classList={{ on: boardTheme() === 'day' }}
@@ -1243,7 +1282,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
                       inset: 0,
                       display: 'grid',
                       'place-items': 'center',
-                      background: 'rgba(8, 25, 36, 0.55)',
+                      background: 'rgba(252, 248, 240, 0.78)',
                       'pointer-events': 'none',
                     }}
                   >
@@ -1370,7 +1409,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
                           class="small"
                           style={{
                             padding: '5px 4px',
-                            color: red ? '#ff7b7e' : undefined,
+                            color: red ? 'var(--danger)' : undefined,
                             'font-weight': red ? '700' : '600',
                           }}
                           classList={{ on: !swapMode() && numberBrush() === num }}
@@ -1471,7 +1510,7 @@ export function MapWorkshopModal(props: MapWorkshopModalProps) {
                   {(fb) => (
                     <span
                       class="small"
-                      style={{ color: fb().ok ? '#6ee787' : '#ff7b7e' }}
+                      style={{ color: fb().ok ? 'var(--ok)' : 'var(--danger)' }}
                     >
                       {fb().msg}
                     </span>

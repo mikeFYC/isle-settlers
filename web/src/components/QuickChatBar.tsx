@@ -62,10 +62,10 @@ function ensureQuickChatStyles(): void {
   z-index: 60;
   width: min(352px, calc(100vw - 16px));
   padding: 8px;
-  background: rgba(11, 34, 48, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--panel-solid, #faf6ed);
+  border: 1px solid var(--panel-border, rgba(58, 44, 24, 0.16));
   border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52);
+  box-shadow: 0 14px 36px rgba(42, 30, 16, 0.18);
   backdrop-filter: blur(10px);
   animation: isle-qc-pop 0.14s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
@@ -81,9 +81,9 @@ function ensureQuickChatStyles(): void {
   width: 100%;
   padding: 7px 9px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text, #eef4f6);
+  background: var(--surface-subtle, rgba(58, 44, 24, 0.045));
+  border: 1px solid var(--panel-border, rgba(58, 44, 24, 0.15));
+  color: var(--text, #1f2933);
   font-size: 12.5px;
   line-height: 1.25;
   text-align: left;
@@ -91,8 +91,8 @@ function ensureQuickChatStyles(): void {
   transition: background 0.14s, border-color 0.14s, transform 0.06s;
 }
 .isle-qc-item:hover {
-  background: rgba(240, 180, 41, 0.18);
-  border-color: rgba(240, 180, 41, 0.55);
+  background: rgba(234, 176, 52, 0.2);
+  border-color: rgba(201, 131, 18, 0.55);
 }
 .isle-qc-item:active {
   transform: translateY(1px);
@@ -124,10 +124,10 @@ function ensureQuickChatStyles(): void {
   max-width: min(280px, calc(100vw - 24px));
   padding: 6px 11px;
   border-radius: 999px;
-  background: rgba(12, 30, 42, 0.95);
-  border: 1.5px solid var(--seat-accent, rgba(240, 180, 41, 0.65));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.46);
-  color: var(--text, #eef4f6);
+  background: var(--panel-solid, #faf6ed);
+  border: 1.5px solid var(--seat-accent, rgba(201, 131, 18, 0.65));
+  box-shadow: 0 8px 24px rgba(42, 30, 16, 0.18);
+  color: var(--text, #1f2933);
   font-size: 13px;
   line-height: 1.3;
   white-space: nowrap;
@@ -138,8 +138,8 @@ function ensureQuickChatStyles(): void {
   position: absolute;
   width: 8px;
   height: 8px;
-  background: rgba(12, 30, 42, 0.95);
-  border-color: var(--seat-accent, rgba(240, 180, 41, 0.65));
+  background: var(--panel-solid, #faf6ed);
+  border-color: var(--seat-accent, rgba(201, 131, 18, 0.65));
   border-style: solid;
   border-width: 0;
 }

@@ -778,7 +778,7 @@ export function PostGameStats(props: {
 
       return {
         seat,
-        color: PLAYER_CSS[seat] ?? '#eef4f6',
+        color: seat === 2 ? '#64748b' : (PLAYER_CSS[seat] ?? 'var(--text)'),
         isWinner: props.record.winner === seat,
         polyline: smoothPolylinePoints(rawPts, topY, baseY),
         lastX: lastPt.x,
@@ -813,7 +813,7 @@ export function PostGameStats(props: {
         cx,
         anchorY,
         badgeY,
-        seatColor: PLAYER_CSS[pt.player] ?? '#eef4f6',
+        seatColor: pt.player === 2 ? '#64748b' : (PLAYER_CSS[pt.player] ?? 'var(--text)'),
       };
     });
 
@@ -923,7 +923,7 @@ export function PostGameStats(props: {
               st.vpTimeline[st.vpTimeline.length - 1]?.points[seat] ?? 0;
             return {
               seat,
-              color: PLAYER_CSS[seat] ?? '#eef4f6',
+              color: seat === 2 ? '#64748b' : (PLAYER_CSS[seat] ?? 'var(--text)'),
               isWinner: props.record.winner === seat,
               polyline: pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
               lastX: lastPt.x,
@@ -1010,7 +1010,7 @@ export function PostGameStats(props: {
                       y1={diceGeometry().baseY}
                       x2={360 - diceGeometry().padR}
                       y2={diceGeometry().baseY}
-                      stroke="rgba(255,255,255,0.2)"
+                      stroke="var(--divider-line)"
                       stroke-width="1"
                     />
                     <line
@@ -1018,12 +1018,12 @@ export function PostGameStats(props: {
                       y1="10"
                       x2="294"
                       y2="10"
-                      stroke="rgba(238,244,246,0.75)"
+                      stroke="var(--muted)"
                       stroke-width="1.3"
                       stroke-dasharray="3 2"
                     />
-                    <circle cx="286" cy="10" r="2" fill="#eef4f6" />
-                    <text x="298" y="13" font-size="8.5" fill="#9fb7c2">
+                    <circle cx="286" cy="10" r="2" fill="var(--text)" />
+                    <text x="298" y="13" font-size="8.5" fill="var(--muted)">
                       {t('理论期望', 'Expected')}
                     </text>
 
@@ -1051,7 +1051,7 @@ export function PostGameStats(props: {
                             y={Math.min(d.barY - 4, diceGeometry().baseY - 4)}
                             text-anchor="middle"
                             font-size="9.5"
-                            fill="#eef4f6"
+                            fill="var(--text)"
                           >
                             {d.count}
                           </text>
@@ -1061,7 +1061,7 @@ export function PostGameStats(props: {
                             text-anchor="middle"
                             font-size="10"
                             font-weight={d.n === 6 || d.n === 8 ? '700' : '400'}
-                            fill={d.n === 6 || d.n === 8 ? '#ff9b96' : '#9fb7c2'}
+                            fill={d.n === 6 || d.n === 8 ? 'var(--danger)' : 'var(--muted)'}
                           >
                             {d.n}
                           </text>
@@ -1071,14 +1071,14 @@ export function PostGameStats(props: {
 
                     <polyline
                       fill="none"
-                      stroke="rgba(238,244,246,0.78)"
+                      stroke="var(--muted)"
                       stroke-width="1.4"
                       stroke-dasharray="3 2.5"
                       points={diceGeometry().expectedPolyline}
                     />
                     <For each={diceGeometry().items}>
                       {(d) => (
-                        <circle cx={d.cx} cy={d.expY} r="2.1" fill="#eef4f6" opacity="0.88">
+                        <circle cx={d.cx} cy={d.expY} r="2.1" fill="var(--text)" opacity="0.88">
                           <title>
                             {t(
                               `${d.n} 点理论期望：${d.exp.toFixed(2)} 次`,
@@ -1112,7 +1112,7 @@ export function PostGameStats(props: {
                     y1={vpGeometry().baseY}
                     x2={360 - vpGeometry().padR}
                     y2={vpGeometry().baseY}
-                    stroke="rgba(255,255,255,0.2)"
+                    stroke="var(--divider-line)"
                     stroke-width="1"
                   />
                   <line
@@ -1120,7 +1120,7 @@ export function PostGameStats(props: {
                     y1={vpGeometry().yMid}
                     x2={360 - vpGeometry().padR}
                     y2={vpGeometry().yMid}
-                    stroke="rgba(255,255,255,0.07)"
+                    stroke="var(--divider-line)"
                     stroke-width="1"
                   />
                   <line
@@ -1128,7 +1128,7 @@ export function PostGameStats(props: {
                     y1={vpGeometry().yTarget}
                     x2={360 - vpGeometry().padR}
                     y2={vpGeometry().yTarget}
-                    stroke="#f0b429"
+                    stroke="var(--accent)"
                     stroke-width="1.2"
                     stroke-dasharray="4 3"
                     opacity="0.85"
@@ -1138,7 +1138,7 @@ export function PostGameStats(props: {
                     y={vpGeometry().yTarget + 3}
                     text-anchor="end"
                     font-size="9"
-                    fill="#f0b429"
+                    fill="var(--accent)"
                   >
                     {t(`${vpGeometry().targetVp}分`, `${vpGeometry().targetVp}VP`)}
                   </text>
@@ -1147,7 +1147,7 @@ export function PostGameStats(props: {
                     y={vpGeometry().yMid + 3}
                     text-anchor="end"
                     font-size="8.5"
-                    fill="#9fb7c2"
+                    fill="var(--muted)"
                   >
                     {vpGeometry().midVp}
                   </text>
@@ -1156,12 +1156,12 @@ export function PostGameStats(props: {
                     y={vpGeometry().baseY + 3}
                     text-anchor="end"
                     font-size="8.5"
-                    fill="#9fb7c2"
+                    fill="var(--muted)"
                   >
                     0
                   </text>
 
-                  <text x={vpGeometry().padL} y="148" text-anchor="start" font-size="9" fill="#9fb7c2">
+                  <text x={vpGeometry().padL} y="148" text-anchor="start" font-size="9" fill="var(--muted)">
                     T0
                   </text>
                   <text
@@ -1169,11 +1169,11 @@ export function PostGameStats(props: {
                     y="148"
                     text-anchor="middle"
                     font-size="9"
-                    fill="#9fb7c2"
+                    fill="var(--muted)"
                   >
                     {`T${Math.round(vpGeometry().maxTurn / 2)}`}
                   </text>
-                  <text x={360 - vpGeometry().padR} y="148" text-anchor="end" font-size="9" fill="#9fb7c2">
+                  <text x={360 - vpGeometry().padR} y="148" text-anchor="end" font-size="9" fill="var(--muted)">
                     {`T${vpGeometry().maxTurn}`}
                   </text>
 
@@ -1241,7 +1241,7 @@ export function PostGameStats(props: {
                     y1={winProbGeometry().midY}
                     x2={360 - winProbGeometry().padR}
                     y2={winProbGeometry().midY}
-                    stroke="rgba(255,255,255,0.14)"
+                    stroke="var(--divider-line)"
                     stroke-width="1"
                     stroke-dasharray="3 3"
                   />
@@ -1250,7 +1250,7 @@ export function PostGameStats(props: {
                     y1={winProbGeometry().baseY}
                     x2={360 - winProbGeometry().padR}
                     y2={winProbGeometry().baseY}
-                    stroke="rgba(255,255,255,0.22)"
+                    stroke="var(--divider-line)"
                     stroke-width="1"
                   />
 
@@ -1259,7 +1259,7 @@ export function PostGameStats(props: {
                     y={winProbGeometry().topY + 3}
                     text-anchor="end"
                     font-size="8.5"
-                    fill="#f0b429"
+                    fill="var(--accent)"
                   >
                     100%
                   </text>
@@ -1268,7 +1268,7 @@ export function PostGameStats(props: {
                     y={winProbGeometry().midY + 3}
                     text-anchor="end"
                     font-size="8.5"
-                    fill="#9fb7c2"
+                    fill="var(--muted)"
                   >
                     50%
                   </text>
@@ -1277,13 +1277,13 @@ export function PostGameStats(props: {
                     y={winProbGeometry().baseY + 3}
                     text-anchor="end"
                     font-size="8.5"
-                    fill="#9fb7c2"
+                    fill="var(--muted)"
                   >
                     0%
                   </text>
 
                   {/* X-axis turn ticks */}
-                  <text x={winProbGeometry().padL} y="152" text-anchor="start" font-size="9" fill="#9fb7c2">
+                  <text x={winProbGeometry().padL} y="152" text-anchor="start" font-size="9" fill="var(--muted)">
                     T0
                   </text>
                   <text
@@ -1291,11 +1291,11 @@ export function PostGameStats(props: {
                     y="152"
                     text-anchor="middle"
                     font-size="9"
-                    fill="#9fb7c2"
+                    fill="var(--muted)"
                   >
                     {`T${Math.round(winProbGeometry().maxTurn / 2)}`}
                   </text>
-                  <text x={360 - winProbGeometry().padR} y="152" text-anchor="end" font-size="9" fill="#9fb7c2">
+                  <text x={360 - winProbGeometry().padR} y="152" text-anchor="end" font-size="9" fill="var(--muted)">
                     {`T${winProbGeometry().maxTurn}`}
                   </text>
 
@@ -1440,9 +1440,9 @@ export function PostGameStats(props: {
                               gap: '4px',
                               padding: '7px 9px',
                               'border-radius': '8px',
-                              background: 'rgba(255, 255, 255, 0.045)',
-                              border: '1px solid rgba(255, 255, 255, 0.09)',
-                              'border-left': `3px solid ${isPositive() ? '#46a758' : '#e5484d'}`,
+                              background: 'var(--surface-subtle)',
+                              border: '1px solid var(--divider-line)',
+                              'border-left': `3px solid ${isPositive() ? 'var(--ok)' : 'var(--danger)'}`,
                             }}
                           >
                             <div
@@ -1455,7 +1455,7 @@ export function PostGameStats(props: {
                             >
                               <span
                                 style={{
-                                  color: '#f0b429',
+                                  color: 'var(--accent)',
                                   'font-weight': '700',
                                   'font-size': '14px',
                                   'line-height': '1',
@@ -1480,12 +1480,12 @@ export function PostGameStats(props: {
                                   padding: '1px 7px',
                                   'border-radius': '999px',
                                   background: isPositive()
-                                    ? 'rgba(70, 167, 88, 0.22)'
-                                    : 'rgba(229, 72, 77, 0.22)',
+                                    ? 'rgba(35, 130, 61, 0.14)'
+                                    : 'rgba(207, 47, 54, 0.14)',
                                   border: isPositive()
-                                    ? '1px solid rgba(95, 207, 128, 0.45)'
-                                    : '1px solid rgba(229, 72, 77, 0.5)',
-                                  color: isPositive() ? '#7ee29a' : '#ff9b9e',
+                                    ? '1px solid rgba(35, 130, 61, 0.35)'
+                                    : '1px solid rgba(207, 47, 54, 0.35)',
+                                  color: isPositive() ? 'var(--ok)' : 'var(--danger)',
                                 }}
                               >
                                 {formatWinProbJump(pt)}
@@ -1577,7 +1577,7 @@ export function PostGameStats(props: {
                           const baseProduced = () => econ.produced + econ.gold;
                           const totalTrades = () => econ.maritimeTrades + econ.playerTrades;
                           return (
-                            <tr style={{ 'border-top': '1px solid rgba(255,255,255,0.06)' }}>
+                            <tr style={{ 'border-top': '1px solid var(--divider-line)' }}>
                               <td style={{ padding: '5px 6px', display: 'flex', 'align-items': 'center', gap: '6px' }}>
                                 <SeatDot seat={econ.seat} />
                                 <span>{props.name(econ.seat)}</span>

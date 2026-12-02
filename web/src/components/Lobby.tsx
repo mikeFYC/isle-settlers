@@ -10,7 +10,7 @@ import { account, accountsEnabled } from '../net/account';
 import { fetchPublicRooms, requestQuickMatch, saveName, savedName } from '../net/connection';
 import { canInstallPwa, promptInstallPwa } from '../pwa';
 import { AccountPanel } from './Account';
-import { MotionToggle, SoundToggle, ThemeToggle } from './Hud';
+import { BackdropToggle, MotionToggle, SoundToggle, ThemeToggle } from './Hud';
 import { Rankings } from './Ranking';
 import { ReplayHistory } from './ReplayHistory';
 import { LangToggle } from './ShortcutsModal';
@@ -203,6 +203,7 @@ export function Lobby(props: {
               ?
             </button>
             <LangToggle class="ghost small" />
+            <BackdropToggle renderer={props.renderer} class="ghost small" />
             <ThemeToggle renderer={props.renderer} class="ghost small" />
             <MotionToggle renderer={props.renderer} class="ghost small" />
             <SoundToggle class="ghost small" />

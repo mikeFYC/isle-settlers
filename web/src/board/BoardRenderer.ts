@@ -15,6 +15,22 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CITY_FLAG, EMPTY, type Topology } from '../engine';
 import { isColorblindMode, onColorblindChange, SEAT_SYMBOLS, setColorblindMode, TERRAIN_SHORT_BADGE } from './a11y';
 import {
+  BACKDROP_ATMOSPHERES,
+  buildBarbarianRaidChannel,
+  buildInnerLagoonGeometry,
+  buildOuterDeckGeometry,
+  buildSkyDomeGeometry,
+  getAstrolabeOverlayTexture,
+  getHorizonOceanTexture,
+  getPortolanChartTexture,
+  getWalnutWoodTextures,
+  getWaterCausticTexture,
+  readSavedBackdrop,
+  saveBackdrop,
+  updateSkyDomeColors,
+  type BoardBackdrop,
+} from './backdrop';
+import {
   loadPieceModels,
   loadTileModels,
   type AssetLayers,
@@ -28,12 +44,12 @@ import {
   PLAYER_COLORS,
   RESOURCE_COLORS,
   RESOURCE_LABELS,
-  SEA,
   SKY,
   TERRAIN_COLORS,
   THEME_CONFIGS,
 } from './palette';
 
+export type { BoardBackdrop };
 export type BoardTheme = 'day' | 'sunset' | 'night';
 
 const THEME_STORAGE_KEY = 'isle.theme';
@@ -684,6 +700,7 @@ function buildCoastalShorelineGeometries(
  * and extracts the ordered outer boundary edges, joint vertices, and 4 corner compass spots.
  */
 function computeMoatFrameBoundary(topology: Topology): {
+  unionCells: [number, number][];
   edges: FrameEdgeSpec[];
   joints: FrameVertexSpec[];
   compassIndices: number[];
@@ -812,7 +829,7 @@ function computeMoatFrameBoundary(topology: Topology): {
     if (bestIdx >= 0) compassIndices.push(bestIdx);
   }
 
-  return { edges, joints, compassIndices, maxAbsX, maxAbsZ };
+  return { unionCells: [...unionMap.values()], edges, joints, compassIndices, maxAbsX, maxAbsZ };
 }
 
 function std(color: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
@@ -1332,6 +1349,7 @@ export class BoardRenderer {
 
   private _backend: Backend = 'WebGL2';
   private _theme: BoardTheme = 'day';
+  private _backdrop: BoardBackdrop = readSavedBackdrop();
   private _ecoMotion = readSavedMotion();
   private _colorblind = isColorblindMode();
   private readonly unsubColorblind: () => void;
@@ -1340,7 +1358,7 @@ export class BoardRenderer {
   private readonly scene = new THREE.Scene();
   private readonly bgColor = new THREE.Color(SKY);
   private readonly fogObj = new THREE.Fog(SKY, 22, 60);
-  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 190);
   private readonly controls: OrbitControls;
   private readonly board = new THREE.Group();
   private readonly glbPiecesGroup = new THREE.Group();
@@ -1433,12 +1451,30 @@ export class BoardRenderer {
   private readonly resizeObserver: ResizeObserver;
   private readonly beach: THREE.Mesh;
   private readonly shallows: THREE.Mesh;
-  private readonly seaMaterial: THREE.MeshStandardMaterial;
+  private readonly skyDome: THREE.Mesh;
+  private readonly outerDeckWalnut: THREE.Mesh;
+  private readonly outerDeckChart: THREE.Mesh;
+  private readonly outerDeckHorizon: THREE.Mesh;
+  private readonly walnutDeckMat: THREE.MeshStandardMaterial;
+  private readonly chartDeckMat: THREE.MeshStandardMaterial;
+  private readonly horizonDeckMat: THREE.MeshStandardMaterial;
+  private readonly astrolabeBrassMesh: THREE.Mesh;
+  private readonly astrolabePortolanMesh: THREE.Mesh;
+  private readonly astrolabeBrassMat: THREE.MeshStandardMaterial;
+  private readonly astrolabePortolanMat: THREE.MeshStandardMaterial;
+  private readonly innerLagoon: THREE.Mesh;
+  private readonly innerLagoonMat: THREE.MeshStandardMaterial;
+  private readonly raidChannelHolder = new THREE.Group();
+  private readonly raidRimBrassMat: THREE.MeshStandardMaterial;
+  private readonly raidRimSlateMat: THREE.MeshStandardMaterial;
+  private raidChannelDisposables: { dispose(): void }[] = [];
+  private raidChannelKey = '';
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
   private readonly rimLight: THREE.DirectionalLight;
   private topology: Topology | null = null;
   private lastBoardData: BoardData | null = null;
+  private unionMoatCells: [number, number][] = [];
   private frameEdges: FrameEdgeSpec[] = [];
   private frameJoints: FrameVertexSpec[] = [];
   private frameCompassIndices: number[] = [];
@@ -1545,12 +1581,100 @@ export class BoardRenderer {
     this.scene.add(rim);
     this.rimLight = rim;
 
-    const seaGeometry = new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2);
-    const seaMaterial = std(SEA, { roughness: 0.55, flatShading: false });
-    this.seaMaterial = seaMaterial;
-    const sea = new THREE.Mesh(seaGeometry, seaMaterial);
-    sea.position.y = -0.14;
-    sea.receiveShadow = true;
+    const skyDomeGeo = buildSkyDomeGeometry();
+    const skyDomeMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.skyDome = new THREE.Mesh(skyDomeGeo, skyDomeMat);
+    this.skyDome.frustumCulled = false;
+    this.skyDome.renderOrder = -10;
+
+    const outerDeckGeo = buildOuterDeckGeometry(false);
+    const outerOceanGeo = buildOuterDeckGeometry(true);
+    const walnutTex = getWalnutWoodTextures();
+    this.walnutDeckMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: walnutTex.map,
+      bumpMap: walnutTex.bump,
+      bumpScale: 0.012,
+      vertexColors: true,
+      roughness: 0.46,
+      metalness: 0.04,
+    });
+    this.chartDeckMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: getPortolanChartTexture(),
+      vertexColors: true,
+      roughness: 0.72,
+      metalness: 0.02,
+    });
+    this.horizonDeckMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: getHorizonOceanTexture(),
+      vertexColors: true,
+      roughness: 0.28,
+      metalness: 0.08,
+    });
+    this.outerDeckWalnut = new THREE.Mesh(outerDeckGeo, this.walnutDeckMat);
+    this.outerDeckChart = new THREE.Mesh(outerDeckGeo, this.chartDeckMat);
+    this.outerDeckHorizon = new THREE.Mesh(outerOceanGeo, this.horizonDeckMat);
+    for (const dm of [this.outerDeckWalnut, this.outerDeckChart, this.outerDeckHorizon]) {
+      dm.receiveShadow = true;
+    }
+
+    const astrolabeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.astrolabeBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xf4cf7b,
+      map: getAstrolabeOverlayTexture('brass'),
+      transparent: true,
+      opacity: 0.88,
+      roughness: 0.26,
+      metalness: 0.8,
+      depthWrite: false,
+    });
+    this.astrolabePortolanMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: getAstrolabeOverlayTexture('portolan'),
+      transparent: true,
+      opacity: 0.86,
+      roughness: 0.56,
+      metalness: 0.22,
+      depthWrite: false,
+    });
+    this.astrolabeBrassMesh = new THREE.Mesh(astrolabeGeo, this.astrolabeBrassMat);
+    this.astrolabeBrassMesh.position.y = -0.146;
+    this.astrolabeBrassMesh.scale.set(22, 1, 22);
+    this.astrolabeBrassMesh.receiveShadow = true;
+    this.astrolabePortolanMesh = new THREE.Mesh(astrolabeGeo, this.astrolabePortolanMat);
+    this.astrolabePortolanMesh.position.y = -0.146;
+    this.astrolabePortolanMesh.scale.set(22, 1, 22);
+    this.astrolabePortolanMesh.receiveShadow = true;
+
+    this.innerLagoonMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: getWaterCausticTexture(),
+      vertexColors: true,
+      roughness: 0.24,
+      metalness: 0.08,
+    });
+    this.innerLagoon = new THREE.Mesh(new THREE.BufferGeometry(), this.innerLagoonMat);
+    this.innerLagoon.receiveShadow = true;
+
+    this.raidRimBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xdca84a,
+      roughness: 0.28,
+      metalness: 0.82,
+    });
+    this.raidRimSlateMat = new THREE.MeshStandardMaterial({
+      color: 0xd9cbb4,
+      roughness: 0.52,
+      metalness: 0.12,
+    });
+    this.raidChannelHolder.visible = false;
+
     const beachMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
@@ -1573,7 +1697,20 @@ export class BoardRenderer {
     this.shallows.position.y = 0;
     this.shallows.receiveShadow = false;
     this.shallows.renderOrder = 1;
-    this.scene.add(sea, this.shallows, this.beach, this.board, this.glbPiecesGroup);
+    this.scene.add(
+      this.skyDome,
+      this.outerDeckWalnut,
+      this.outerDeckChart,
+      this.outerDeckHorizon,
+      this.astrolabeBrassMesh,
+      this.astrolabePortolanMesh,
+      this.innerLagoon,
+      this.raidChannelHolder,
+      this.shallows,
+      this.beach,
+      this.board,
+      this.glbPiecesGroup,
+    );
 
     this.glbStaticMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1738,8 +1875,19 @@ export class BoardRenderer {
     this.scene.add(this.barbarianShip);
 
     this.sceneDisposables.push(
-      seaGeometry,
-      seaMaterial,
+      skyDomeGeo,
+      skyDomeMat,
+      outerDeckGeo,
+      outerOceanGeo,
+      astrolabeGeo,
+      this.walnutDeckMat,
+      this.chartDeckMat,
+      this.horizonDeckMat,
+      this.astrolabeBrassMat,
+      this.astrolabePortolanMat,
+      this.innerLagoonMat,
+      this.raidRimBrassMat,
+      this.raidRimSlateMat,
       beachMaterial,
       shallowsMaterial,
       workshopOverlayMaterial,
@@ -1815,6 +1963,10 @@ export class BoardRenderer {
     return this._theme;
   }
 
+  get backdrop(): BoardBackdrop {
+    return this._backdrop;
+  }
+
   get ecoMotion(): boolean {
     return this._ecoMotion;
   }
@@ -1827,6 +1979,17 @@ export class BoardRenderer {
   setTheme(theme: BoardTheme): void {
     this.applyTheme(theme);
     saveTheme(theme);
+    this.wakeEco();
+    this.requestRender();
+  }
+
+  /** Switches the outer 3D environment (`walnut` desk, `chart` portolan vellum, or `horizon` ocean). */
+  setBackdrop(backdrop: BoardBackdrop): void {
+    if (this._backdrop === backdrop) return;
+    this._backdrop = backdrop;
+    saveBackdrop(backdrop);
+    this.applyTheme(this._theme);
+    this.syncRaidChannelVisibility();
     this.wakeEco();
     this.requestRender();
   }
@@ -2082,10 +2245,26 @@ export class BoardRenderer {
   private applyTheme(theme: BoardTheme): void {
     this._theme = theme;
     const cfg = THEME_CONFIGS[theme];
-    this.bgColor.setHex(cfg.sky);
+    const atm = BACKDROP_ATMOSPHERES[this._backdrop][theme];
+    this.bgColor.setHex(atm.skyZenith);
     this.scene.background = this.bgColor;
-    this.fogObj.color.setHex(cfg.fog);
-    this.seaMaterial.color.setHex(cfg.sea);
+    this.fogObj.color.setHex(atm.fogColor);
+    updateSkyDomeColors(this.skyDome.geometry, atm);
+
+    this.outerDeckWalnut.visible = this._backdrop === 'walnut';
+    this.outerDeckChart.visible = this._backdrop === 'chart';
+    this.outerDeckHorizon.visible = this._backdrop === 'horizon';
+    this.walnutDeckMat.color.setHex(atm.deckTint);
+    this.chartDeckMat.color.setHex(atm.deckTint);
+    this.horizonDeckMat.color.setHex(atm.deckTint);
+
+    this.astrolabeBrassMesh.visible = this._backdrop === 'walnut';
+    this.astrolabePortolanMesh.visible = this._backdrop === 'chart';
+    this.astrolabeBrassMat.color.setHex(atm.inlayColor);
+    this.astrolabeBrassMat.opacity = atm.inlayOpacity;
+    this.astrolabePortolanMat.color.setHex(atm.inlayColor);
+    this.astrolabePortolanMat.opacity = atm.inlayOpacity;
+
     this.hemiLight.color.setHex(cfg.hemiSky);
     this.hemiLight.groundColor.setHex(cfg.hemiGround);
     this.hemiLight.intensity = cfg.hemiIntensity;
@@ -2106,7 +2285,45 @@ export class BoardRenderer {
     this.smokeMaterial.color.setHex(glowCfg.smokeColor);
     this.smokeMaterial.emissive.setHex(glowCfg.smokeEmissive);
     this.smokeMaterial.opacity = glowCfg.smokeOpacity;
+    this.rebuildInnerLagoon();
     this.updateFogBounds();
+  }
+
+  private rebuildInnerLagoon(): void {
+    if (!this.unionMoatCells.length) return;
+    const terrain = this.lastBoardData?.terrain;
+    const landCenters: [number, number][] = [];
+    for (let t = 0; t < this.tileXZ.length; t++) {
+      const code = terrain ? terrain[t] : 0;
+      if (code !== undefined && code >= 0 && code !== SEA_TERRAIN && code !== FOG_TERRAIN) {
+        landCenters.push(this.tileXZ[t]);
+      }
+    }
+    const atm = BACKDROP_ATMOSPHERES[this._backdrop][this._theme];
+    this.innerLagoon.geometry.dispose();
+    this.innerLagoon.geometry = buildInnerLagoonGeometry(this.unionMoatCells, landCenters, atm);
+  }
+
+  private syncRaidChannelVisibility(): void {
+    const showChannel = this.barbarianPosValue !== null && this._backdrop !== 'horizon' && Boolean(this.topology);
+    this.raidChannelHolder.visible = showChannel;
+    if (!showChannel || !this.topology) return;
+    const steps = this.barbarianStepsValue;
+    const key = `${this.tileXZ.length}:${steps}`;
+    if (this.raidChannelKey === key) return;
+    this.raidChannelKey = key;
+    this.raidChannelHolder.clear();
+    for (const d of this.raidChannelDisposables) d.dispose();
+    this.raidChannelDisposables = [];
+    const waypoints = Array.from({ length: steps }, (_, i) => this.barbarianWaypoint(i, steps));
+    const built = buildBarbarianRaidChannel(
+      waypoints,
+      this.innerLagoonMat,
+      this.raidRimBrassMat,
+      this.raidRimSlateMat,
+    );
+    this.raidChannelHolder.add(built.group);
+    this.raidChannelDisposables = built.disposables;
   }
 
   private createLayeredBatch(layers: AssetLayers, capacity: number, target: THREE.Object3D, disposables: { dispose(): void }[]): LayeredBatch {
@@ -2465,9 +2682,14 @@ export class BoardRenderer {
       }
     }
     const moat = computeMoatFrameBoundary(topology);
+    this.unionMoatCells = moat.unionCells;
     this.frameEdges = moat.edges;
     this.frameJoints = moat.joints;
     this.frameCompassIndices = moat.compassIndices;
+    this.raidChannelKey = '';
+    const astrolabeSpan = Math.max(moat.maxAbsX, moat.maxAbsZ) * 3.15 + 3.6;
+    this.astrolabeBrassMesh.scale.set(astrolabeSpan, 1, astrolabeSpan);
+    this.astrolabePortolanMesh.scale.set(astrolabeSpan, 1, astrolabeSpan);
     const maxX = Math.max(...this.tileXZ.map(([x]) => Math.abs(x)));
     const maxZ = Math.max(...this.tileXZ.map(([, z]) => Math.abs(z)));
     this.extent = {
@@ -2510,6 +2732,7 @@ export class BoardRenderer {
     };
     this.edgeSeaward = this.edgeXZ.map((_, e) => outward(e));
     this.harborOut = [...this.topology!.harborEdges].map((e) => this.edgeSeaward[e] ?? [0, 0]);
+    this.rebuildInnerLagoon();
   }
 
   /** Draw calls in the last frame (for the HUD). */
@@ -2538,6 +2761,7 @@ export class BoardRenderer {
     this.barbarianWarning = false;
     this.barbarianPulseStart = -1e9;
     this.barbarianShip.visible = false;
+    this.raidChannelHolder.visible = false;
     if (this.glbRaidBuoysStatic) this.commit(this.glbRaidBuoysStatic, 0);
     if (this.glbRaidBuoysGlow) this.commit(this.glbRaidBuoysGlow, 0);
     this.activeResourceBursts = [];
@@ -3042,6 +3266,7 @@ export class BoardRenderer {
       this.barbarianWarning = warning;
       this.barbarianShip.visible = true;
     }
+    this.syncRaidChannelVisibility();
     const nextRoads = new Map<number, Piece>();
     roads.forEach((owner, e) => {
       if (owner === EMPTY) return;
@@ -3105,14 +3330,15 @@ export class BoardRenderer {
   }
 
   requestRender() {
-    if (this.renderQueued) return;
+    if (this.renderQueued || this.disposed) return;
     this.renderQueued = true;
     requestAnimationFrame((t) => {
       this.renderQueued = false;
+      if (this.disposed) return;
       const animating = this.updatePieces(t);
       this.controls.update(); // emits 'change' while damping, which queues the next frame
       this.renderer.render(this.scene, this.camera);
-      if (animating) this.requestRender();
+      if (animating && !this.disposed) this.requestRender();
     });
   }
 
@@ -3131,6 +3357,9 @@ export class BoardRenderer {
     this.controls.dispose();
     this.beach.geometry.dispose();
     this.shallows.geometry.dispose();
+    this.innerLagoon.geometry.dispose();
+    for (const d of this.raidChannelDisposables) d.dispose();
+    this.raidChannelDisposables = [];
     for (const d of this.disposables) d.dispose();
     for (const d of this.sceneDisposables) d.dispose();
     for (const mat of this.seatEmblemMaterials.values()) {
@@ -4211,14 +4440,15 @@ export class BoardRenderer {
         animating = true;
         const trayScale = 1.32;
         const dieScaleBase = this.diceTrayGroup ? 1.34 : 1.48;
-        const trayY = WATER - 0.005;
-        const yFloor = this.diceTrayGroup ? trayY + 0.032 * trayScale : WATER + 0.02;
+        const onTabletop = this._backdrop !== 'horizon';
+        const trayY = onTabletop ? -0.148 : WATER - 0.005;
+        const yFloor = this.diceTrayGroup ? trayY + 0.032 * trayScale : (onTabletop ? -0.132 : WATER + 0.02);
         if (this.diceTrayGroup) {
           const trayFade =
             elapsedAll > DICE_ROLL_MS + DICE_HOLD_MS
               ? Math.max(0.001, 1 - smooth01(Math.min(1, (elapsedAll - DICE_ROLL_MS - DICE_HOLD_MS) / DICE_FADE_MS)))
               : Math.min(1, 0.92 + 0.08 * smooth01(elapsedAll / 120));
-          const trayBob = ecoActive ? Math.sin(now * 0.0021) * 0.005 : 0;
+          const trayBob = !onTabletop && ecoActive ? Math.sin(now * 0.0021) * 0.005 : 0;
           this.diceTrayGroup.position.set(this.diceAnchor[0], trayY + trayBob, this.diceAnchor[1]);
           this.diceTrayGroup.scale.setScalar(trayScale * trayFade);
         }
@@ -4401,8 +4631,8 @@ export class BoardRenderer {
 
   /** Assembles `Prop_BoardFrame` (`Frame_Straight`, `Frame_Joint`, `Frame_Compass`, `Frame_CompassNeedle`) around the 1-hex moat perimeter. */
   private addBoardFrame() {
+    if (!this.frameEdges.length) return;
     const frameModel = this.tileModels?.boardFrame;
-    if (!frameModel || !this.frameEdges.length) return;
 
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -4411,6 +4641,33 @@ export class BoardRenderer {
     const vTmp = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const color = new THREE.Color();
+
+    if (!frameModel) {
+      // Lightweight procedural walnut & brass moat frame fallback (first paint & `dist-embed` offline mode)
+      const beamGeo = new THREE.BoxGeometry(1.02, 0.095, 0.22);
+      const postGeo = new THREE.CylinderGeometry(0.145, 0.16, 0.125, 8);
+      const capGeo = new THREE.CylinderGeometry(0.095, 0.11, 0.035, 8);
+      const woodMat = std(0x9c6d42, { roughness: 0.46, metalness: 0.08 });
+      const brassMat = std(0xdca84a, { roughness: 0.28, metalness: 0.82 });
+      const beams = this.instanced(beamGeo, woodMat, this.frameEdges.length);
+      const posts = this.instanced(postGeo, woodMat, this.frameJoints.length);
+      const caps = this.instanced(capGeo, brassMat, this.frameJoints.length);
+      this.frameEdges.forEach((fe, idx) => {
+        q.setFromAxisAngle(up, fe.yaw);
+        beams.setMatrixAt(idx, m.compose(p.set(fe.mx + fe.nx * 0.08, -0.102, fe.mz + fe.nz * 0.08), q, s));
+      });
+      this.frameJoints.forEach((jv, idx) => {
+        q.setFromAxisAngle(up, jv.yaw);
+        posts.setMatrixAt(idx, m.compose(p.set(jv.x + jv.nx * 0.06, -0.092, jv.z + jv.nz * 0.06), q, s));
+        caps.setMatrixAt(idx, m.compose(p.set(jv.x + jv.nx * 0.06, -0.022, jv.z + jv.nz * 0.06), q, s));
+      });
+      this.commit(beams, this.frameEdges.length);
+      this.commit(posts, this.frameJoints.length);
+      this.commit(caps, this.frameJoints.length);
+      this.board.add(beams, posts, caps);
+      this.disposables.push(beamGeo, postGeo, capGeo, woodMat, brassMat, beams, posts, caps);
+      return;
+    }
 
     const straightBbox = frameModel.straight.static?.boundingBox ?? null;
     const minY = straightBbox ? straightBbox.min.y : -0.04;

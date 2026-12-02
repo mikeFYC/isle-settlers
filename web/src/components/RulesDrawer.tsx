@@ -214,7 +214,7 @@ export function RulesModal(props: {
         <div class="rules-box" style={{ gap: '6px' }}>
           <div
             class="row small"
-            style={{ 'justify-content': 'space-between', 'border-bottom': '1px solid rgba(255,255,255,0.06)', 'padding-bottom': '5px' }}
+            style={{ 'justify-content': 'space-between', 'border-bottom': '1px solid var(--divider-line)', 'padding-bottom': '5px' }}
           >
             <span style={{ display: 'inline-flex', 'align-items': 'center', gap: '5px', 'min-width': '135px' }}>
               <b>道路</b>
@@ -230,10 +230,10 @@ export function RulesModal(props: {
             class="row small"
             style={{
               'justify-content': 'space-between',
-              'border-bottom': '1px solid rgba(255,255,255,0.06)',
+              'border-bottom': '1px solid var(--divider-line)',
               padding: isSeafaringTab() ? '4px 6px' : '0 0 5px',
               'border-radius': isSeafaringTab() ? '6px' : '0',
-              background: isSeafaringTab() ? 'rgba(42, 129, 153, 0.22)' : 'transparent',
+              background: isSeafaringTab() ? 'rgba(32, 142, 176, 0.14)' : 'transparent',
             }}
           >
             <span style={{ display: 'inline-flex', 'align-items': 'center', gap: '5px', 'min-width': '135px' }}>
@@ -248,7 +248,7 @@ export function RulesModal(props: {
 
           <div
             class="row small"
-            style={{ 'justify-content': 'space-between', 'border-bottom': '1px solid rgba(255,255,255,0.06)', 'padding-bottom': '5px' }}
+            style={{ 'justify-content': 'space-between', 'border-bottom': '1px solid var(--divider-line)', 'padding-bottom': '5px' }}
           >
             <span style={{ display: 'inline-flex', 'align-items': 'center', gap: '4px', 'min-width': '135px' }}>
               <b>村庄</b>
@@ -264,7 +264,7 @@ export function RulesModal(props: {
 
           <div
             class="row small"
-            style={{ 'justify-content': 'space-between', 'border-bottom': '1px solid rgba(255,255,255,0.06)', 'padding-bottom': '5px' }}
+            style={{ 'justify-content': 'space-between', 'border-bottom': '1px solid var(--divider-line)', 'padding-bottom': '5px' }}
           >
             <span style={{ display: 'inline-flex', 'align-items': 'center', gap: '4px', 'min-width': '135px' }}>
               <b>城市</b>
@@ -297,8 +297,8 @@ export function RulesModal(props: {
         data-testid="citadels-cost-card"
         style={{
           gap: '5px',
-          border: isCitadelsTab() ? '1px solid rgba(240, 180, 41, 0.55)' : '1px solid rgba(255,255,255,0.08)',
-          background: isCitadelsTab() ? 'rgba(240, 180, 41, 0.11)' : 'rgba(255,255,255,0.03)',
+          border: isCitadelsTab() ? '1px solid rgba(201, 131, 18, 0.55)' : '1px solid var(--divider-line)',
+          background: isCitadelsTab() ? 'rgba(234, 176, 52, 0.14)' : 'var(--surface-subtle)',
         }}
       >
         <div class="row" style={{ 'justify-content': 'space-between' }}>

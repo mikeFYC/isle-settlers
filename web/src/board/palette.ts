@@ -22,9 +22,9 @@ export const METROPOLIS_COLORS = [0xffca3a, 0x5aa9ff, 0x3ed694] as const;
 export const PLAYER_COLORS = [0xd94841, 0x3b7dd8, 0xf2efe6, 0xf08c00, 0x8e5bd6, 0x22b8c9] as const;
 export const PLAYER_CSS = ['#d94841', '#3b7dd8', '#f2efe6', '#f08c00', '#8e5bd6', '#22b8c9'] as const;
 
-export const SEA = 0x1f6f8b;
-export const SKY = 0x0d3b52;
-export const BEACH = 0xd9c48f;
+export const SEA = 0x2fb6d4;
+export const SKY = 0xf2eadc;
+export const BEACH = 0xe4d09e;
 
 export interface ThemeLightingConfig {
   sky: number;
@@ -49,20 +49,20 @@ export const THEME_CONFIGS = {
   day: {
     sky: SKY,
     fog: SKY,
-    fogMinNear: 22,
-    fogNearFactor: 1.6,
-    fogMinFar: 60,
-    fogFarFactor: 4,
+    fogMinNear: 48,
+    fogNearFactor: 3.4,
+    fogMinFar: 140,
+    fogFarFactor: 8.0,
     sea: SEA,
-    hemiSky: 0xdff3ff,
-    hemiGround: 0x2d4a3a,
-    hemiIntensity: 1.3,
-    sunColor: 0xfff1d6,
-    sunIntensity: 2.4,
-    sunPos: [-6, 12, 5],
-    rimColor: 0x5b8cff,
-    rimIntensity: 0,
-    rimPos: [7, 6, -6],
+    hemiSky: 0xffffff,
+    hemiGround: 0xd8ccb8,
+    hemiIntensity: 2.05,
+    sunColor: 0xfff6e5,
+    sunIntensity: 2.75,
+    sunPos: [-6, 12.5, 5.5],
+    rimColor: 0xfff8ec,
+    rimIntensity: 0.72,
+    rimPos: [7, 7, -6],
   },
   sunset: {
     sky: 0x2b1d38,

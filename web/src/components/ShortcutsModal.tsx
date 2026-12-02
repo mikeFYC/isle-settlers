@@ -120,12 +120,12 @@ const KEYCAP_STYLE: JSX.CSSProperties = {
   height: '22px',
   padding: '0 6px',
   'border-radius': '5px',
-  background: 'rgba(255, 255, 255, 0.1)',
-  border: '1px solid rgba(255, 255, 255, 0.22)',
-  'box-shadow': 'inset 0 -2px 0 rgba(0, 0, 0, 0.35)',
+  background: 'var(--input-bg)',
+  border: '1px solid rgba(58, 44, 24, 0.22)',
+  'box-shadow': 'inset 0 -2px 0 rgba(58, 44, 24, 0.12)',
   'font-family': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   'font-size': '11.5px',
-  'font-weight': '600',
+  'font-weight': '700',
   color: 'var(--accent)',
   'line-height': '1',
   'white-space': 'nowrap',
@@ -197,7 +197,7 @@ export function ShortcutsModal(props: ShortcutsModalProps) {
             style={{
               ...SETTING_ROW_STYLE,
               'padding-top': '8px',
-              'border-top': '1px solid rgba(255, 255, 255, 0.07)',
+              'border-top': '1px solid var(--divider-line)',
             }}
           >
             <div style={{ display: 'flex', 'flex-direction': 'column', gap: '2px' }}>
@@ -259,7 +259,8 @@ export function ShortcutsModal(props: ShortcutsModalProps) {
                   gap: '8px',
                   padding: '4px 6px',
                   'border-radius': '6px',
-                  background: 'rgba(255, 255, 255, 0.03)',
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--divider-line)',
                 }}
               >
                 <span

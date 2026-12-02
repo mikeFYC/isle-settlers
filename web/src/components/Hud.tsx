@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import { isMuted, onMuteChange, toggleMute } from '../audio/sound';
-import type { BoardRenderer, BoardTheme } from '../board/BoardRenderer';
+import type { BoardBackdrop, BoardRenderer, BoardTheme } from '../board/BoardRenderer';
 import { t } from '../i18n';
 import { Verified } from './Account';
 import type { BuildMode, Game } from '../game/controller';
@@ -795,15 +795,33 @@ export function downloadReplay(record: import('../generated/proto').ReplayRecord
 }
 
 const THEME_ORDER: BoardTheme[] = ['day', 'sunset', 'night'];
-const THEME_LABEL: Record<BoardTheme, string> = { day: '晴日', sunset: '黄昏', night: '星夜' };
+const THEME_LABEL: Record<BoardTheme, { zh: string; en: string }> = {
+  day: { zh: '晴日', en: 'Day' },
+  sunset: { zh: '黄昏', en: 'Dusk' },
+  night: { zh: '星夜', en: 'Night' },
+};
+
+function syncUiThemeAttr(theme: BoardTheme): void {
+  try {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.uiTheme = theme === 'night' ? 'dark' : 'light';
+    }
+  } catch {
+    // ignore non-DOM environments
+  }
+}
 
 function initialTheme(): BoardTheme {
   try {
     const v = localStorage.getItem('isle.theme');
-    if (v === 'day' || v === 'sunset' || v === 'night') return v;
+    if (v === 'day' || v === 'sunset' || v === 'night') {
+      syncUiThemeAttr(v);
+      return v;
+    }
   } catch {
     // ignore blocked storage
   }
+  syncUiThemeAttr('day');
   return 'day';
 }
 
@@ -813,6 +831,7 @@ export function ThemeToggle(props: { renderer?: BoardRenderer; class?: string })
   const cycle = () => {
     const next = THEME_ORDER[(THEME_ORDER.indexOf(theme()) + 1) % THEME_ORDER.length];
     setThemeState(next);
+    syncUiThemeAttr(next);
     try {
       localStorage.setItem('isle.theme', next);
     } catch {
@@ -824,10 +843,58 @@ export function ThemeToggle(props: { renderer?: BoardRenderer; class?: string })
     <button
       type="button"
       class={props.class ?? 'ghost'}
-      title="切换 3D 棋盘光影氛围（晴日 / 黄昏暖阳 / 星夜桌灯）"
+      title={t(
+        '切换 3D 棋盘光影氛围（晴日 / 黄昏暖阳 / 星夜桌灯）',
+        'Cycle 3D lighting mood (Day / Sunset / Night)',
+      )}
       onClick={cycle}
     >
-      {THEME_LABEL[theme()]}
+      {t(THEME_LABEL[theme()].zh, THEME_LABEL[theme()].en)}
+    </button>
+  );
+}
+
+const BACKDROP_CYCLE: BoardBackdrop[] = ['walnut', 'chart', 'horizon'];
+const BACKDROP_LABEL: Record<BoardBackdrop, { zh: string; en: string }> = {
+  walnut: { zh: '桌案', en: 'Desk' },
+  chart: { zh: '海图', en: 'Chart' },
+  horizon: { zh: '远海', en: 'Ocean' },
+};
+
+function initialBackdrop(): BoardBackdrop {
+  try {
+    const v = localStorage.getItem('isle.backdrop');
+    if (v === 'walnut' || v === 'chart' || v === 'horizon') return v;
+  } catch {
+    // ignore blocked storage
+  }
+  return 'walnut';
+}
+
+/** Cycles the 3D outer environment between Royal Walnut Desk, Portolan Chart, and Horizon Ocean. */
+export function BackdropToggle(props: { renderer?: BoardRenderer; class?: string }) {
+  const [backdrop, setBackdropState] = createSignal<BoardBackdrop>(initialBackdrop());
+  const cycle = () => {
+    const next = BACKDROP_CYCLE[(BACKDROP_CYCLE.indexOf(backdrop()) + 1) % BACKDROP_CYCLE.length];
+    setBackdropState(next);
+    try {
+      localStorage.setItem('isle.backdrop', next);
+    } catch {
+      // ignore blocked storage
+    }
+    props.renderer?.setBackdrop(next);
+  };
+  return (
+    <button
+      type="button"
+      class={props.class ?? 'ghost'}
+      title={t(
+        '切换 3D 棋盘背景场景（胡桃木星图桌案 / 古羊皮航海图 / 蔚蓝远海）',
+        'Switch 3D board backdrop (Walnut Astrolabe Desk / Portolan Chart / Horizon Ocean)',
+      )}
+      onClick={cycle}
+    >
+      {t(BACKDROP_LABEL[backdrop()].zh, BACKDROP_LABEL[backdrop()].en)}
     </button>
   );
 }

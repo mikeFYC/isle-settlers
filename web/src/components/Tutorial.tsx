@@ -194,9 +194,9 @@ export function TutorialCoach(props: { game: Game; onExitTutorial: () => void })
     display: 'flex',
     'flex-direction': 'column',
     gap: '8px',
-    border: '1px solid rgba(240, 180, 41, 0.45)',
-    background: 'rgba(8, 24, 34, 0.92)',
-    'box-shadow': '0 10px 28px rgba(0, 0, 0, 0.45)',
+    border: '1px solid rgba(201, 131, 18, 0.45)',
+    background: 'rgba(252, 248, 240, 0.96)',
+    'box-shadow': '0 10px 28px rgba(42, 30, 16, 0.16)',
     transition: 'top 0.2s ease',
     'pointer-events': 'auto',
   });
@@ -239,10 +239,10 @@ export function TutorialCoach(props: { game: Game; onExitTutorial: () => void })
                       'border-radius': '999px',
                       border: 'none',
                       background: active()
-                        ? 'var(--accent)'
+                        ? 'var(--accent-fill)'
                         : done()
-                          ? 'rgba(70, 167, 88, 0.85)'
-                          : 'rgba(255, 255, 255, 0.22)',
+                          ? 'rgba(35, 130, 61, 0.78)'
+                          : 'rgba(58, 44, 24, 0.18)',
                       transition: 'width 0.18s ease, background 0.18s ease',
                     }}
                   />
@@ -265,8 +265,8 @@ export function TutorialCoach(props: { game: Game; onExitTutorial: () => void })
               style={{
                 padding: '4px 9px',
                 'border-radius': '7px',
-                background: 'rgba(240, 180, 41, 0.12)',
-                color: '#f9d56e',
+                background: 'rgba(234, 176, 52, 0.18)',
+                color: '#8c5606',
                 'font-weight': 600,
               }}
             >
