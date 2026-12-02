@@ -1,5 +1,5 @@
 // Zero-dependency Service Worker for Isle Settlers offline single-player & DIY Workshop.
-const CACHE_NAME = 'isle-settlers-v1';
+const CACHE_NAME = 'isle-settlers-v2';
 const SHELL_FILES = ['./', './index.html', './isle-icon.svg', './manifest.webmanifest'];
 
 function getScopePath() {
@@ -29,8 +29,11 @@ function isApiPath(pathname, scopePath) {
 }
 
 function isImmutableAssetPath(pathname, scopePath) {
-  if (pathname.startsWith('/assets/')) return true;
-  return scopePath !== '/' && pathname.startsWith(`${scopePath}assets/`);
+  if (pathname.startsWith('/assets/') || pathname.startsWith('/models/')) return true;
+  return (
+    scopePath !== '/' &&
+    (pathname.startsWith(`${scopePath}assets/`) || pathname.startsWith(`${scopePath}models/`))
+  );
 }
 
 function isDevModulePath(pathname) {

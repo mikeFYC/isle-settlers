@@ -9,6 +9,7 @@
     "dev": "pnpm build:wasm && pnpm --filter @isle/web dev",
     "build": "pnpm build:wasm && pnpm --filter @isle/web build",
     "build:embed": "pnpm build:wasm && pnpm --filter @isle/web build:embed",
+    "build:pages": "pnpm build:wasm && pnpm --filter @isle/web build:pages",
     "preview": "pnpm --filter @isle/web preview",
     "test": "cargo test --workspace",
     "bench": "cargo run --release -p isle-sim --"

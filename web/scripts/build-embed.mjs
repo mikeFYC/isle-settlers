@@ -18,6 +18,5 @@ if (result.error) throw result.error;
 if (result.status === 0) {
   rmSync(resolve(cwd, 'dist-embed/sw.js'), { force: true });
   rmSync(resolve(cwd, 'dist-embed/manifest.webmanifest'), { force: true });
-  rmSync(resolve(cwd, 'dist-embed/models'), { recursive: true, force: true });
 }
 process.exitCode = result.status ?? 1;

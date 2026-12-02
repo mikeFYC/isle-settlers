@@ -2,14 +2,14 @@
 //
 // * Never blocks first paint: `BoardRenderer` boots immediately with lightweight
 //   procedural geometry, then hot-swaps pieces and terrain tiles as packs arrive.
-// * Skips network fetches in `EMBEDDED` single-file mode and fails silently if
-//   offline or if `.glb` files are absent.
+// * Resolves `./models/*.glb` relative to Vite's `BASE_URL` (works in root,
+//   sub-path `dist-embed`, and GitHub Pages) and fails silently if offline or
+//   if `.glb` files are absent.
 // * Unpacks quantized/interleaved `EXT_meshopt_compression` attributes into pure
 //   32-bit `Float32BufferAttribute` geometries so both WebGPURenderer and WebGL2
 //   `InstancedMesh` pipelines run with zero stride/integer quirks.
 
 import * as THREE from 'three/webgpu';
-import { EMBEDDED } from '../embed';
 
 export interface AssetLayers {
   static?: THREE.BufferGeometry;
@@ -365,7 +365,6 @@ function disposeSceneRaw(scene: THREE.Object3D) {
 }
 
 export function loadPieceModels(): Promise<PieceModelSet | null> {
-  if (EMBEDDED) return Promise.resolve(null);
   if (cachedPiecesPromise) return cachedPiecesPromise;
 
   cachedPiecesPromise = (async () => {
@@ -594,7 +593,6 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
 }
 
 export function loadTileModels(): Promise<TileModelSet | null> {
-  if (EMBEDDED) return Promise.resolve(null);
   if (cachedTilesPromise) return cachedTilesPromise;
 
   cachedTilesPromise = (async () => {

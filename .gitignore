@@ -5,6 +5,7 @@
 node_modules/
 web/dist/
 web/dist-embed/
+web/dist-pages/
 web/src/wasm/
 
 # Editors / OS

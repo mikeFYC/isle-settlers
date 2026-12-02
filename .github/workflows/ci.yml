@@ -85,8 +85,8 @@ jobs:
       - name: Verify TypeScript protocol sync
         run: cargo test -p isle-proto --features ts --test typescript
 
-      - name: Build WASM, production web, and embedded web
-        run: pnpm build && pnpm build:embed
+      - name: Build WASM, production web, embedded web, and static Pages demo
+        run: pnpm build && pnpm build:embed && pnpm build:pages
 
   docker:
     name: Docker Production Container

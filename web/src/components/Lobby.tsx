@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import type { BoardRenderer } from '../board/BoardRenderer';
 import { layoutFor } from '../diy/custom-map';
-import { EMBEDDED } from '../embed';
+import { NO_SERVER } from '../embed';
 import type { BotKind, BotPersonaSuffix } from '../engine';
 import type { BotLevel, HouseRules, PublicRoomSummary, Scenario } from '../generated/proto';
 import type { LocalOptions } from '../game/source';
@@ -113,7 +113,7 @@ export function Lobby(props: {
   const [turnTimerSecs, setTurnTimerSecs] = createSignal(0);
 
   const refreshRooms = async () => {
-    if (EMBEDDED) return;
+    if (NO_SERVER) return;
     setLoadingRooms(true);
     try {
       setPublicRooms(await fetchPublicRooms());
@@ -123,7 +123,7 @@ export function Lobby(props: {
   };
 
   createEffect(() => {
-    if (EMBEDDED || tab() !== 'online') return;
+    if (NO_SERVER || tab() !== 'online') return;
     void refreshRooms();
     const id = window.setInterval(() => void refreshRooms(), 6000);
     onCleanup(() => window.clearInterval(id));
@@ -216,7 +216,7 @@ export function Lobby(props: {
         </div>
         <p class="muted">{scenarioBlurb(scenario())}</p>
 
-        <Show when={!EMBEDDED}>
+        <Show when={!NO_SERVER}>
           <div class="tabs">
             <button classList={{ on: tab() === 'local' }} onClick={() => setTab('local')}>
               {t('单机 · 对战 AI', 'Solo vs AI')}

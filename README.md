@@ -2,6 +2,7 @@
 
 六边形岛屿上"开拓、交易、建造"的回合制桌游 Web 版：2–6 人联机对战（含公开房间大厅、换座踢人与同房再来一局）、AI 对手（含主动报价交易）、对局回放与赛后统计复盘图表、航海扩展（群岛与迷雾探索，2–6 人）、城邦与铁卫大型扩展（商品、三系科技与大都会、实体铁卫与黑帆入侵）、DIY 变体房规与自定义地图工坊（支持 `IM1` 短码分享及 1:1 激光切割/PnP SVG 图纸导出）、Web Audio 合成桌游音效与类 3D 画风。名称、地图与美术均为原创。
 
+- **在线即点即玩（免安装静态试玩版）**：[https://zhangadreedom.github.io/isle-settlers/](https://zhangadreedom.github.io/isle-settlers/)
 - 技术栈与架构决策：[`docs/adr/0001-tech-stack.md`](docs/adr/0001-tech-stack.md)
 - 规则实现说明：[`docs/rules.md`](docs/rules.md)
 

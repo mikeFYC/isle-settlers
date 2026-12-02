@@ -30,7 +30,7 @@ import { EngineError, loadEngine, Match, previewCustomMap, Replay, topology } fr
 import { boardData, createGame, type Game } from './game/controller';
 import { recordDailyResult, type DailyChallengeSpec } from './game/daily';
 import { createLocalSource, createOnlineSource, createReplaySource, replayUrl, type LocalOptions } from './game/source';
-import { EMBEDDED } from './embed';
+import { EMBEDDED, NO_SERVER } from './embed';
 import { errorText } from './game/text';
 import { saveLocalReplay } from './game/replay-history';
 import { t } from './i18n';
@@ -115,6 +115,8 @@ export default function App() {
   onMount(async () => {
     if (!EMBEDDED) {
       initPwa();
+    }
+    if (!NO_SERVER) {
       void initAccounts();
     }
     try {
@@ -679,7 +681,7 @@ export default function App() {
 
       <Show when={dailyOpen()}>
         <DailyChallengeModal
-          embedded={EMBEDDED}
+          embedded={NO_SERVER}
           onClose={() => setDailyOpen(false)}
           onStartDaily={(spec: DailyChallengeSpec) => {
             setDailyOpen(false);
@@ -742,7 +744,7 @@ export default function App() {
             });
           }}
           onUseInRoom={
-            EMBEDDED
+            NO_SERVER
               ? undefined
               : (sc, pl, code) => {
                   setWorkshopOpen(false);

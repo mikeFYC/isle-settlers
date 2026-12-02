@@ -1,6 +1,6 @@
 // Global anti-cheat Daily Challenge speedrun leaderboard client (`/api/daily`).
 
-import { EMBEDDED } from '../embed';
+import { NO_SERVER } from '../embed';
 import type { ReplayRecord } from '../generated/proto';
 import { account, sessionToken } from './account';
 import { savedName } from './connection';
@@ -67,7 +67,7 @@ export function onDailyLeaderboardUpdate(
 export async function fetchDailyLeaderboard(
   dateKey: string,
 ): Promise<DailyLeaderboard | null> {
-  if (EMBEDDED) return null;
+  if (NO_SERVER) return null;
   try {
     const res = await fetch(`/api/daily?date=${encodeURIComponent(dateKey)}`);
     if (!res.ok) return null;
@@ -82,7 +82,7 @@ export async function fetchDailyLeaderboard(
 export async function submitDailyScore(
   params: SubmitDailyScoreParams,
 ): Promise<DailyLeaderboard | null> {
-  if (EMBEDDED) return null;
+  if (NO_SERVER) return null;
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -119,7 +119,7 @@ export async function autoSubmitDailyReplay(
   seat: number,
   replay: ReplayRecord,
 ): Promise<void> {
-  if (EMBEDDED) return;
+  if (NO_SERVER) return;
   const playerName = account()?.username ?? (savedName().trim() || '玩家');
   await submitDailyScore({ dateKey, seat, playerName, replay });
 }
