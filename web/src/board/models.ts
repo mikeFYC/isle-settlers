@@ -61,12 +61,14 @@ export interface TileLayers extends AssetLayers {
   sheepArcs?: SheepArcSpec[];
   cartStatic?: THREE.BufferGeometry;
   cartCoolGlow?: THREE.BufferGeometry;
+  cartVeil?: THREE.BufferGeometry;
   cartPivot?: [number, number, number];
   cartSlideAxis?: [number, number, number];
   cartSlideAmp?: number;
   buoyStatic?: THREE.BufferGeometry;
   buoyGlow?: THREE.BufferGeometry;
   buoyCoolGlow?: THREE.BufferGeometry;
+  buoyVeil?: THREE.BufferGeometry;
   buoyPivot?: [number, number, number];
 }
 
@@ -522,11 +524,11 @@ export function loadPieceModels(): Promise<PieceModelSet | null> {
         for (const ch of bundlesRoot.children) {
           if (!(ch as THREE.Mesh).isMesh) continue;
           const mesh = ch as THREE.Mesh;
-          const m = ch.name.match(/__res_([0-4])_(static|coolglow|glow)$/);
+          const m = ch.name.match(/__res_([0-4])_(static|coolglow|glow|veil)$/);
           if (m) {
             const rIdx = Number(m[1]);
-            const role = m[2] as 'static' | 'coolglow' | 'glow';
-            resourceBundles[rIdx][role] = unpackMeshGeometry(mesh);
+            const role = m[2] as 'static' | 'coolglow' | 'glow' | 'veil';
+            resourceBundles[rIdx][role] = unpackMeshGeometry(mesh, undefined, role === 'veil');
           }
         }
       }
@@ -754,7 +756,11 @@ export function loadTileModels(): Promise<TileModelSet | null> {
             if (Array.isArray(mesh.userData?.sheepArcs)) {
               entry.sheepArcs = mesh.userData.sheepArcs as SheepArcSpec[];
             }
-          } else if (ch.name.endsWith('__cart_static') || ch.name.endsWith('__cart_coolglow')) {
+          } else if (
+            ch.name.endsWith('__cart_static') ||
+            ch.name.endsWith('__cart_coolglow') ||
+            ch.name.endsWith('__cart_veil')
+          ) {
             const pivot = asVec3Tuple(mesh.userData?.pivot, entry.cartPivot ?? [0.045, 0.256, 0.479]);
             const slideAxis = asVec3Tuple(mesh.userData?.slideAxis, [0.92718, 0, 0.37461]);
             const slideAmp = typeof mesh.userData?.slideAmp === 'number' ? mesh.userData.slideAmp : 0.092;
@@ -763,13 +769,16 @@ export function loadTileModels(): Promise<TileModelSet | null> {
             entry.cartSlideAmp = slideAmp;
             if (ch.name.endsWith('__cart_static')) {
               entry.cartStatic = unpackMeshGeometry(mesh, pivot);
-            } else {
+            } else if (ch.name.endsWith('__cart_coolglow')) {
               entry.cartCoolGlow = unpackMeshGeometry(mesh, pivot);
+            } else {
+              entry.cartVeil = unpackMeshGeometry(mesh, pivot, true);
             }
           } else if (
             ch.name.endsWith('__buoy_static') ||
             ch.name.endsWith('__buoy_glow') ||
-            ch.name.endsWith('__buoy_coolglow')
+            ch.name.endsWith('__buoy_coolglow') ||
+            ch.name.endsWith('__buoy_veil')
           ) {
             const pivot = asVec3Tuple(mesh.userData?.pivot, entry.buoyPivot ?? [0, 0.068, 0]);
             entry.buoyPivot = pivot;
@@ -777,8 +786,10 @@ export function loadTileModels(): Promise<TileModelSet | null> {
               entry.buoyStatic = unpackMeshGeometry(mesh, pivot);
             } else if (ch.name.endsWith('__buoy_glow')) {
               entry.buoyGlow = unpackMeshGeometry(mesh, pivot);
-            } else {
+            } else if (ch.name.endsWith('__buoy_coolglow')) {
               entry.buoyCoolGlow = unpackMeshGeometry(mesh, pivot);
+            } else {
+              entry.buoyVeil = unpackMeshGeometry(mesh, pivot, true);
             }
           }
         }

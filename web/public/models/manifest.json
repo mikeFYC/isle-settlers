@@ -1,168 +1,168 @@
 {
   "version": 1,
-  "hash": "43b586d402",
+  "hash": "28cd3db985",
   "compression": "EXT_meshopt_compression",
   "packs": {
     "pieces": {
       "file": "pieces.glb",
-      "bytes": 1154312
+      "bytes": 1336280
     },
     "tiles": {
       "file": "tiles.glb",
-      "bytes": 1269720
+      "bytes": 1221720
     }
   },
-  "totalBytes": 2424032,
+  "totalBytes": 2558000,
   "assets": {
     "Piece_City": {
       "source": "Piece_City.glb",
       "rawTris": 81158,
-      "finalTris": 4102
+      "finalTris": 12023
     },
     "Piece_Settlement": {
       "source": "Piece_Settlement.glb",
       "rawTris": 112086,
-      "finalTris": 2377
+      "finalTris": 10181
     },
     "Piece_Metropolis": {
       "source": "Piece_Metropolis.glb",
       "rawTris": 232668,
-      "finalTris": 3428
+      "finalTris": 21183
     },
     "Piece_Knight": {
       "source": "Piece_Knight.glb",
       "rawTris": 58664,
-      "finalTris": 2948
+      "finalTris": 5797
     },
     "Piece_Ship": {
       "source": "Piece_Ship.glb",
       "rawTris": 96234,
-      "finalTris": 2767
+      "finalTris": 10371
     },
     "Piece_PirateShip": {
       "source": "Piece_PirateShip.glb",
       "rawTris": 118754,
-      "finalTris": 3571
+      "finalTris": 13631
     },
     "Piece_Robber": {
       "source": "Piece_Robber.glb",
       "rawTris": 38368,
-      "finalTris": 2449
+      "finalTris": 4216
     },
     "Piece_Road": {
       "source": "Piece_Road.glb",
       "rawTris": 69728,
-      "finalTris": 1767
+      "finalTris": 8883
     },
     "Piece_Camel": {
       "source": "Piece_Camel.glb",
       "rawTris": 38692,
-      "finalTris": 2983
+      "finalTris": 4545
     },
     "Piece_Bridge": {
       "source": "Piece_Bridge.glb",
       "rawTris": 36932,
-      "finalTris": 3418
+      "finalTris": 9483
     },
     "Piece_BarbarianShip": {
       "source": "Piece_BarbarianShip.glb",
       "rawTris": 42356,
-      "finalTris": 4029
+      "finalTris": 6701
     },
     "Prop_KnightBanner": {
       "source": "Prop_KnightBanner.glb",
       "rawTris": 27884,
-      "finalTris": 3662
+      "finalTris": 5127
     },
     "Prop_DiceSet": {
       "source": "Prop_DiceSet.glb",
       "rawTris": 34488,
-      "finalTris": 3594
+      "finalTris": 13248
     },
     "Prop_ResourceBundles": {
       "source": "Prop_ResourceBundles.glb",
       "rawTris": 42420,
-      "finalTris": 6794
+      "finalTris": 9665
     },
     "Prop_TabletopRitual": {
       "source": "Prop_TabletopRitual.glb",
       "rawTris": 36426,
-      "finalTris": 3657
+      "finalTris": 9236
     },
     "Tile_Hills": {
       "source": "Tile_Hills.glb",
       "rawTris": 40724,
-      "finalTris": 4122
+      "finalTris": 11545
     },
     "Tile_Fields": {
       "source": "Tile_Fields.glb",
       "rawTris": 43676,
-      "finalTris": 4094
+      "finalTris": 12191
     },
     "Tile_Forest": {
       "source": "Tile_Forest.glb",
       "rawTris": 38810,
-      "finalTris": 4273
+      "finalTris": 7131
     },
     "Tile_Pasture": {
       "source": "Tile_Pasture.glb",
       "rawTris": 34434,
-      "finalTris": 4469
+      "finalTris": 9144
     },
     "Tile_Mountains": {
       "source": "Tile_Mountains.glb",
       "rawTris": 40318,
-      "finalTris": 4608
+      "finalTris": 10853
     },
     "Tile_Desert": {
       "source": "Tile_Desert.glb",
       "rawTris": 41448,
-      "finalTris": 3932
+      "finalTris": 8536
     },
     "Tile_Gold": {
       "source": "Tile_Gold.glb",
       "rawTris": 44286,
-      "finalTris": 4047
+      "finalTris": 14520
     },
     "Tile_Fog": {
       "source": "Tile_Fog.glb",
       "rawTris": 39078,
-      "finalTris": 4336
+      "finalTris": 6304
     },
     "Prop_Harbor": {
       "source": "Prop_Harbor.glb",
       "rawTris": 48862,
-      "finalTris": 4082
+      "finalTris": 13953
     },
     "Prop_PirateLair": {
       "source": "Prop_PirateLair.glb",
       "rawTris": 43180,
-      "finalTris": 3542
+      "finalTris": 7688
     },
     "Prop_SpiceVillage": {
       "source": "Prop_SpiceVillage.glb",
       "rawTris": 26794,
-      "finalTris": 3578
+      "finalTris": 4799
     },
     "Prop_FishShoal": {
       "source": "Prop_FishShoal.glb",
       "rawTris": 20376,
-      "finalTris": 3678
+      "finalTris": 5832
     },
     "Prop_BoardFrame": {
       "source": "Prop_BoardFrame.glb",
       "rawTris": 28128,
-      "finalTris": 3611
+      "finalTris": 9295
     },
     "Tile_Sea": {
       "source": "Tile_Sea.glb",
       "rawTris": 38784,
-      "finalTris": 3499
+      "finalTris": 8653
     },
     "Prop_NumberTokens": {
       "source": "Prop_NumberTokens.glb",
       "rawTris": 28908,
-      "finalTris": 2470
+      "finalTris": 8937
     }
   }
 }

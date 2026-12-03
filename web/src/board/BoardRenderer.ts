@@ -1021,10 +1021,16 @@ const tokenGeometry = new THREE.CylinderGeometry(0.25, 0.25, 0.05, 24);
 const labelGeometry = new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2);
 const sculptedDialLabelGeometry = new THREE.CircleGeometry(0.184, 32).rotateX(-Math.PI / 2);
 const harborSignPostGeometry = new THREE.CylinderGeometry(0.013, 0.017, 0.42, 8);
-const vertexPlinthRimGeometry = new THREE.CylinderGeometry(0.282, 0.304, 0.028, 6).rotateY(Math.PI / 6);
-const vertexPlinthFillGeometry = new THREE.CylinderGeometry(0.248, 0.268, 0.036, 6).rotateY(Math.PI / 6);
-const roadPlinthRimGeometry = new THREE.BoxGeometry(0.5, 0.024, 0.265);
-const roadPlinthFillGeometry = new THREE.BoxGeometry(0.48, 0.032, 0.222);
+const vertexPlinthRimGeometry = new THREE.CylinderGeometry(0.258, 0.274, 0.014, 6).rotateY(Math.PI / 6);
+const vertexPlinthFillGeometry = new THREE.CylinderGeometry(0.228, 0.244, 0.02, 6).rotateY(Math.PI / 6);
+const roadPlinthRimGeometry = mergeGeometries([
+  box(0.226, 0.014, 0.236, -0.168, 0.007, 0),
+  box(0.226, 0.014, 0.236, 0.168, 0.007, 0),
+])!;
+const roadPlinthFillGeometry = mergeGeometries([
+  box(0.214, 0.019, 0.204, -0.168, 0.0095, 0),
+  box(0.214, 0.019, 0.204, 0.168, 0.0095, 0),
+])!;
 const vertexMarkerGeometry = new THREE.CylinderGeometry(0.155, 0.155, 0.052, 20);
 const edgeMarkerGeometry = new THREE.BoxGeometry(0.5, 0.05, 0.14);
 const tileMarkerGeometry = new THREE.RingGeometry(0.72, 0.86, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2);
@@ -1758,12 +1764,14 @@ export class BoardRenderer {
       vertexColors: true,
       roughness: 0.68,
       metalness: 0.12,
+      side: THREE.DoubleSide,
     });
     this.glbTintMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
       roughness: 0.34,
       metalness: 0.04,
+      side: THREE.DoubleSide,
     });
     this.glbTrackMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1772,6 +1780,7 @@ export class BoardRenderer {
       metalness: 0.28,
       emissive: 0x222222,
       emissiveIntensity: 0.42,
+      side: THREE.DoubleSide,
     });
     this.glbGlowMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1780,6 +1789,7 @@ export class BoardRenderer {
       metalness: 0.0,
       emissive: 0xffa640,
       emissiveIntensity: 0.55,
+      side: THREE.DoubleSide,
     });
     this.glbCoolGlowMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1788,6 +1798,7 @@ export class BoardRenderer {
       metalness: 0.06,
       emissive: 0x24c4ff,
       emissiveIntensity: 0.55,
+      side: THREE.DoubleSide,
     });
     this.glbVeilMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1797,6 +1808,7 @@ export class BoardRenderer {
       transparent: true,
       opacity: 0.94,
       depthWrite: false,
+      side: THREE.DoubleSide,
     });
     this.glbBeamMaterial = new THREE.MeshBasicMaterial({
       color: 0xfff0c2,
@@ -1916,7 +1928,7 @@ export class BoardRenderer {
     this.scene.add(this.pirate);
 
     const bHullMat = std(0x18161c, { roughness: 0.62 });
-    this.barbarianSailMat = std(0x221c24, { roughness: 0.78 });
+    this.barbarianSailMat = std(0x221c24, { roughness: 0.78, side: THREE.DoubleSide });
     this.barbarianGlowMat = std(0xc92a2a, { roughness: 0.35, emissive: 0x7a0c12, emissiveIntensity: 0.35 });
     this.barbarianRingMat = new THREE.MeshBasicMaterial({
       color: 0xe53935,
@@ -2640,6 +2652,12 @@ export class BoardRenderer {
         rGlow.rotation.y = Math.PI * 0.42;
         this.robber.add(rGlow);
       }
+      if (models.robber.veil) {
+        const rVeil = new THREE.Mesh(models.robber.veil, this.glbVeilMaterial);
+        rVeil.rotation.y = Math.PI * 0.42;
+        rVeil.renderOrder = 3;
+        this.robber.add(rVeil);
+      }
     }
 
     if (models.pirateShip.static) {
@@ -2650,6 +2668,11 @@ export class BoardRenderer {
       if (models.pirateShip.glow) {
         const pGlow = new THREE.Mesh(models.pirateShip.glow, this.glbGlowMaterial);
         this.pirate.add(pGlow);
+      }
+      if (models.pirateShip.veil) {
+        const pVeil = new THREE.Mesh(models.pirateShip.veil, this.glbVeilMaterial);
+        pVeil.renderOrder = 3;
+        this.pirate.add(pVeil);
       }
     }
 
@@ -2964,9 +2987,9 @@ export class BoardRenderer {
         }
 
         const cartBatch =
-          code === 4 && (tileEntry.cartStatic || tileEntry.cartCoolGlow)
+          code === 4 && (tileEntry.cartStatic || tileEntry.cartCoolGlow || tileEntry.cartVeil)
             ? this.createLayeredBatch(
-                { static: tileEntry.cartStatic, coolglow: tileEntry.cartCoolGlow },
+                { static: tileEntry.cartStatic, coolglow: tileEntry.cartCoolGlow, veil: tileEntry.cartVeil },
                 matching.length,
                 this.board,
                 this.disposables,
@@ -3053,13 +3076,14 @@ export class BoardRenderer {
         const seaBatch = this.createLayeredBatch(seaModel, sea.length, this.board, this.disposables);
         const blockedSea = new Set([...(pirateLairs ?? []), ...(deepShoals ?? [])]);
         const openSea = sea.filter((t) => !blockedSea.has(t));
-        const hasBuoy = Boolean(seaModel.buoyStatic || seaModel.buoyGlow || seaModel.buoyCoolGlow);
+        const hasBuoy = Boolean(seaModel.buoyStatic || seaModel.buoyGlow || seaModel.buoyCoolGlow || seaModel.buoyVeil);
         if (hasBuoy && openSea.length) {
           this.seaBuoys = this.createLayeredBatch(
             {
               static: seaModel.buoyStatic,
               glow: seaModel.buoyGlow,
               coolglow: seaModel.buoyCoolGlow,
+              veil: seaModel.buoyVeil,
             },
             openSea.length,
             this.board,
@@ -4027,12 +4051,11 @@ export class BoardRenderer {
         if (tr < 1) animating = true;
         q.setFromAxisAngle(up, piece.angle);
         s.set(kr, kr, kr);
-        p.set(piece.x, TOP + 0.022 + dropY, piece.z);
+        p.set(piece.x, TOP + 0.006 + dropY, piece.z);
         this.setBatchAt(this.glbRoads, n++, m.compose(p, q, s), color, ownerHex);
 
-        p.set(piece.x, TOP + 0.016 + dropY, piece.z);
+        p.set(piece.x, TOP + dropY, piece.z);
         this.roadPlinthRims.setMatrixAt(nRoadPlinth, m.compose(p, q, s));
-        p.set(piece.x, TOP + 0.021 + dropY, piece.z);
         this.roadPlinthFills.setMatrixAt(nRoadPlinth, m.compose(p, q, s));
         this.roadPlinthFills.setColorAt(nRoadPlinth, color.setHex(ownerHex));
         nRoadPlinth++;
@@ -4310,9 +4333,9 @@ export class BoardRenderer {
     const emitVertexPlinth = (x: number, z: number, dropY: number, scaleK: number, ownerHex: number) => {
       qSub.identity();
       s.set(scaleK, Math.min(1.08, scaleK), scaleK);
-      p.set(x, TOP + 0.018 + dropY, z);
+      p.set(x, TOP + 0.007 + dropY, z);
       this.vertexPlinthRims.setMatrixAt(nVtxPlinth, m.compose(p, qSub, s));
-      p.set(x, TOP + 0.025 + dropY, z);
+      p.set(x, TOP + 0.01 + dropY, z);
       this.vertexPlinthFills.setMatrixAt(nVtxPlinth, m.compose(p, qSub, s));
       this.vertexPlinthFills.setColorAt(nVtxPlinth, color.setHex(ownerHex));
       nVtxPlinth++;
@@ -4356,7 +4379,7 @@ export class BoardRenderer {
 
       if (piece.city) {
         emitVertexPlinth(piece.x, piece.z, dropY, kb * 1.15, ownerHex);
-        const pieceBaseY = TOP + 0.038 + dropY;
+        const pieceBaseY = TOP + 0.02 + dropY;
         const metroTrack = metroByVertex.get(vtx);
         if (metroTrack !== undefined && this.glbMetropolises) {
           const yaw = piece.angle + Math.PI / 2;
@@ -4397,7 +4420,7 @@ export class BoardRenderer {
         }
       } else if (this.glbSettlements) {
         emitVertexPlinth(piece.x, piece.z, dropY, kb, ownerHex);
-        const pieceBaseY = TOP + 0.038 + dropY;
+        const pieceBaseY = TOP + 0.02 + dropY;
         const yaw = piece.angle + Math.PI / 2;
         q.setFromAxisAngle(up, yaw);
         const ss = kb * 1.1;
@@ -4407,7 +4430,7 @@ export class BoardRenderer {
         emitChimneySmoke(piece.x, pieceBaseY, piece.z, q, ss, -0.121, 0.392, -0.026, vtx + 3);
       } else {
         emitVertexPlinth(piece.x, piece.z, dropY, kb * 0.96, ownerHex);
-        placeProcedural(this.settlements, ns++, piece, TOP + 0.036);
+        placeProcedural(this.settlements, ns++, piece, TOP + 0.02);
       }
     }
 
@@ -4437,7 +4460,7 @@ export class BoardRenderer {
       emitVertexPlinth(k.x, k.z, dropY, Math.max(0.001, easeOutBack(tk)) * 0.9, ownerHex);
       q.setFromAxisAngle(up, k.angle + scanYaw);
       s.set(sc, sc * poiseY, sc);
-      p.set(k.x, TOP + 0.038 + dropY, k.z);
+      p.set(k.x, TOP + 0.02 + dropY, k.z);
       m.compose(p, q, s);
       if (this.glbKnights) {
         this.setBatchAt(this.glbKnights, nk++, m, color, ownerHex);

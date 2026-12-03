@@ -289,6 +289,9 @@ MATERIAL_PALETTE = {
     "Mat_Barnacle_Rock": ("#878379", "#69655c", 0.78, 0.00, "#000000", 0.0),
     "Mat_Sea_Moss": ("#465c3f", "#31422c", 0.82, 0.00, "#000000", 0.0),
     "Mat_Lair_Water": ("#134e5e", "#0b3340", 0.14, 0.00, "#000000", 0.0),
+    "Mat_Lair_Ocean": ("#ffffff", "#ffffff", 0.12, 0.04, "#000000", 0.0),
+    "Mat_Lair_Seabed": ("#ffffff", "#ffffff", 0.82, 0.00, "#000000", 0.0),
+    "Mat_Lair_Spindrift": ("#f2f9fc", "#d0eaf2", 0.36, 0.00, "#000000", 0.0),
     "Mat_Lair_Foam": ("#f2f8fa", "#cfe4ea", 0.68, 0.00, "#d8f0f5", 0.08),
     "Mat_Pirate_Black": ("#242129", "#17151b", 0.66, 0.00, "#000000", 0.0),
     "Mat_Bone_Ivory": ("#f1ead9", "#d8ceb8", 0.54, 0.00, "#000000", 0.0),
@@ -523,6 +526,8 @@ FOLIAGE_MATERIALS = {
     "Mat_Pine_Dark",
     "Mat_Pine_Light",
     "Mat_Alpine_Pine",
+    "Mat_Alpine_Pine_Dark",
+    "Mat_Alpine_Moss",
     "Mat_Pine_NeedleBright",
     "Mat_Pine_NeedleDeep",
     "Mat_Forest_Moss",
@@ -545,6 +550,34 @@ VEIL_MATERIALS = {
     "Mat_Fog_Veil",
     "Mat_Sea_Spindrift",
     "Mat_Sea_Epoxy_Ocean",
+    "Mat_Lair_Ocean",
+    "Mat_Lair_Spindrift",
+    "Mat_Crystal_Outer",
+    "Mat_Lantern_Glass",
+    "Mat_Lantern_Glass_Warm",
+    "Mat_Buoy_WarmGlass",
+    "Mat_Camel_LanternGlass",
+    "Mat_Oasis_Water",
+    "Mat_River_Water",
+    "Mat_River_Foam",
+    "Mat_Lacy_Foam",
+    "Mat_Shoal_SplashWater",
+    "Mat_Shoal_WaveFoam",
+}
+
+SURF_TOP_VEIL_MATERIALS = {
+    "Mat_Sea_Spindrift",
+    "Mat_Lair_Spindrift",
+    "Mat_River_Foam",
+    "Mat_Lacy_Foam",
+    "Mat_Shoal_WaveFoam",
+}
+
+LANTERN_GLASS_MATERIALS = {
+    "Mat_Lantern_Glass",
+    "Mat_Lantern_Glass_Warm",
+    "Mat_Buoy_WarmGlass",
+    "Mat_Camel_LanternGlass",
 }
 
 BEAM_MATERIALS = {
@@ -669,8 +702,6 @@ def resolve_material_spec(mat):
 def layer_for_material(asset_name, mat_name):
     base = (mat_name or "").split(".")[0]
     if base == "Mat_Piece_Tintable":
-        return "tint"
-    if asset_name == "Piece_Road" and base == "Mat_Stone_Warm":
         return "tint"
     if asset_name == "Piece_Metropolis":
         if base == "Mat_Lapis_Mosaic":
@@ -846,6 +877,9 @@ AUTHORED_RGBA_MATERIALS = {
     "Mat_Sea_Spindrift",
     "Mat_Sea_Epoxy_Ocean",
     "Mat_Sea_Seabed",
+    "Mat_Lair_Ocean",
+    "Mat_Lair_Spindrift",
+    "Mat_Lair_Seabed",
     "Mat_Beacon_Beam",
     "Mat_Holy_Veil",
 }
@@ -1002,6 +1036,7 @@ def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False, root_inv_
         bm_src.faces.ensure_lookup_table()
         bm_src.verts.ensure_lookup_table()
 
+        obj_slices = {}
         loop_cursor = 0
         for fi, f in enumerate(bm_src.faces):
             n_loops = len(f.verts)
@@ -1012,29 +1047,33 @@ def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False, root_inv_
             if mat_ref is None and obj.name.startswith("Icosphere"):
                 continue
             key = mat_ref.name.split(".")[0] if mat_ref else "__default__"
-            if key not in slices:
-                slices[key] = (mat_ref, bmesh.new())
-            bm_dst = slices[key][1]
+            if key not in obj_slices:
+                obj_slices[key] = (mat_ref, bmesh.new())
+            bm_sub = obj_slices[key][1]
 
             tex_sampler = mat_samplers.get(key) if uv_layer is not None else None
-            needs_src_col = (vcol_kind is not None) or (tex_sampler is not None)
-            src_layer = bm_dst.loops.layers.color.get("SrcCol")
+            key_uses_vcol = (
+                (vcol_kind == "water_mask" and key in WATER_MASK_MATERIALS)
+                or (vcol_kind == "rgba" and key in AUTHORED_RGBA_MATERIALS)
+            )
+            needs_src_col = key_uses_vcol or (tex_sampler is not None)
+            src_layer = bm_sub.loops.layers.color.get("SrcCol")
             if needs_src_col and src_layer is None:
-                src_layer = bm_dst.loops.layers.color.new("SrcCol")
-                for pf in bm_dst.faces:
+                src_layer = bm_sub.loops.layers.color.new("SrcCol")
+                for pf in bm_sub.faces:
                     for pl in pf.loops:
                         pl[src_layer] = (1.0, 1.0, 1.0, 1.0)
 
-            new_vs = [bm_dst.verts.new(v.co) for v in f.verts]
+            new_vs = [bm_sub.verts.new(v.co) for v in f.verts]
             try:
-                nf = bm_dst.faces.new(new_vs)
+                nf = bm_sub.faces.new(new_vs)
                 nf.smooth = f.smooth
                 if src_layer is not None:
                     if tex_sampler is not None and uv_layer is not None:
                         for li, dl in enumerate(nf.loops):
                             uv = uv_layer.data[poly_loop_start + li].uv
                             dl[src_layer] = sample_cached_image_linear(tex_sampler, uv[0], uv[1])
-                    elif vcol_kind is None:
+                    elif not key_uses_vcol:
                         for dl in nf.loops:
                             dl[src_layer] = (1.0, 1.0, 1.0, 1.0)
                     else:
@@ -1069,38 +1108,288 @@ def extract_bmesh_slices_from_objects(mesh_objs, flatten_center=False, root_inv_
                 pass
         bm_src.free()
 
-    for key, (_, bm_dst) in slices.items():
-        if key not in VEIL_MATERIALS and key not in BEAM_MATERIALS:
-            bmesh.ops.remove_doubles(bm_dst, verts=bm_dst.verts, dist=1e-4)
-        bmesh.ops.recalc_face_normals(bm_dst, faces=bm_dst.faces)
+        # Weld exact coincident corners strictly WITHIN this single object (`8e-5` = 0.08mm)
+        # so multi-shell clouds (`Fog_Cloud_0..5`) never merge with each other while each
+        # cloud/water/masonry shell becomes a clean connected manifold!
+        for key, (mat_ref, bm_sub) in obj_slices.items():
+            bmesh.ops.remove_doubles(bm_sub, verts=bm_sub.verts, dist=8e-5)
+            if key not in slices:
+                slices[key] = (mat_ref, bm_sub)
+            else:
+                bm_dst = slices[key][1]
+                sub_col = bm_sub.loops.layers.color.get("SrcCol")
+                dst_col = bm_dst.loops.layers.color.get("SrcCol")
+                if sub_col is not None and dst_col is None:
+                    dst_col = bm_dst.loops.layers.color.new("SrcCol")
+                    for pf in bm_dst.faces:
+                        for pl in pf.loops:
+                            pl[dst_col] = (1.0, 1.0, 1.0, 1.0)
+                vmap = [bm_dst.verts.new(v.co) for v in bm_sub.verts]
+                for sf in bm_sub.faces:
+                    try:
+                        df = bm_dst.faces.new([vmap[v.index] for v in sf.verts])
+                        df.smooth = sf.smooth
+                        if dst_col is not None:
+                            for dl, sl in zip(df.loops, sf.loops):
+                                dl[dst_col] = sl[sub_col] if sub_col is not None else (1.0, 1.0, 1.0, 1.0)
+                    except ValueError:
+                        pass
+                bm_sub.free()
+
     return slices
 
 
+def collect_bmesh_islands(bm):
+    """Partitions `bm` into connected components `(verts_list, faces_list, has_boundary)`."""
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    bm.faces.ensure_lookup_table()
+    bm.faces.index_update()
+    visited = set()
+    islands = []
+    for v in bm.verts:
+        if v.index in visited:
+            continue
+        comp_v = []
+        stack = [v]
+        visited.add(v.index)
+        has_bnd = False
+        while stack:
+            cur = stack.pop()
+            comp_v.append(cur)
+            for e in cur.link_edges:
+                if e.is_boundary:
+                    has_bnd = True
+                nv = e.other_vert(cur)
+                if nv.index not in visited:
+                    visited.add(nv.index)
+                    stack.append(nv)
+        comp_f = list({f for cv in comp_v for f in cv.link_faces})
+        islands.append((comp_v, comp_f, has_bnd))
+    return islands
+
+
+def dechamfer_beveled_boxes(bm):
+    """
+    Losslessly reconstructs discrete beveled rectangular blocks (`add_beveled_box`: 44–168 tris)
+    into crisp 8-vertex, 12-triangle oriented cuboids, AND curved cylindrical turret/arch stones
+    (`voussoirs`: 40–108 tris) into crisp 8- or 12-vertex curved masonry blocks with zero drift
+    and zero cross-brick welding.
+    """
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    islands = collect_bmesh_islands(bm)
+    to_del_verts = []
+    new_boxes = []
+    new_arcs = []
+
+    for comp_v, comp_f, has_bnd in islands:
+        nf = len(comp_f)
+        if has_bnd or nf < 24 or nf > 168:
+            continue
+        f_areas = sorted(((f.calc_area(), f.normal.copy()) for f in comp_f), key=lambda x: -x[0])
+        if not f_areas or f_areas[0][0] < 1e-9:
+            continue
+        tot_area = sum(a for a, _ in f_areas)
+        e1 = f_areas[0][1]
+        e2 = None
+        for _, nrm in f_areas[1:]:
+            if abs(nrm.dot(e1)) < 0.06:
+                e2 = (nrm - nrm.dot(e1) * e1).normalized()
+                break
+        matched_box = False
+        if e2 is not None:
+            e3 = e1.cross(e2).normalized()
+            dirs = (e1, -e1, e2, -e2, e3, -e3)
+            if all(any(nrm.dot(d) > 0.996 for _, nrm in f_areas) for d in dirs):
+                flat_area = sum(a for a, nrm in f_areas if max(abs(nrm.dot(e1)), abs(nrm.dot(e2)), abs(nrm.dot(e3))) > 0.996)
+                us = [cv.co.dot(e1) for cv in comp_v]
+                vs = [cv.co.dot(e2) for cv in comp_v]
+                ws = [cv.co.dot(e3) for cv in comp_v]
+                u0, u1 = min(us), max(us)
+                v0, v1 = min(vs), max(vs)
+                w0, w1 = min(ws), max(ws)
+                du, dv, dw = u1 - u0, v1 - v0, w1 - w0
+                if flat_area >= 0.28 * tot_area and min(du, dv, dw) >= 1e-4 and max(du, dv, dw) <= 0.48:
+                    max_inset = 0.505 * min(du, dv, dw) + 2e-4
+                    if not any(
+                        min(u - u0, u1 - u, v - v0, v1 - v, w - w0, w1 - w) > max_inset
+                        for u, v, w in zip(us, vs, ws)
+                    ):
+                        to_del_verts.extend(comp_v)
+                        new_boxes.append((e1, e2, e3, u0, u1, v0, v1, w0, w1))
+                        matched_box = True
+        if matched_box:
+            continue
+
+        # Check curved cylindrical turret stone / arch voussoir (parallel flat caps + uniform radial thickness)
+        ez = next((n for _, n in f_areas[:12] if any(n2.dot(-n) > 0.992 for _, n2 in f_areas)), None)
+        if ez is not None:
+            ws = [cv.co.dot(ez) for cv in comp_v]
+            w0, w1 = min(ws), max(ws)
+            ref = Vector((1.0, 0.0, 0.0)) if abs(ez.x) < 0.9 else Vector((0.0, 1.0, 0.0))
+            ax = (ref - ref.dot(ez) * ez).normalized()
+            ay = ez.cross(ax).normalized()
+            pts = [(cv.co.dot(ax), cv.co.dot(ay)) for cv in comp_v]
+            mx = sum(p[0] for p in pts) / len(pts)
+            my = sum(p[1] for p in pts) / len(pts)
+            cxx = sum((p[0] - mx) ** 2 for p in pts)
+            cyy = sum((p[1] - my) ** 2 for p in pts)
+            cxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
+            ang = 0.5 * math.atan2(2.0 * cxy, cxx - cyy)
+            et = (ax * math.cos(ang) + ay * math.sin(ang)).normalized()
+            er = ez.cross(et).normalized()
+            us = [cv.co.dot(et) for cv in comp_v]
+            vs = [cv.co.dot(er) for cv in comp_v]
+            u0, u1 = min(us), max(us)
+            du = u1 - u0
+            if 0.004 < max(du, max(vs) - min(vs), w1 - w0) <= 0.052 and du > 0.006 and (w1 - w0) > 0.003:
+                s0 = [vv for uu, vv in zip(us, vs) if uu <= u0 + 0.30 * du]
+                s1 = [vv for uu, vv in zip(us, vs) if abs(uu - 0.5 * (u0 + u1)) <= 0.28 * du]
+                s2 = [vv for uu, vv in zip(us, vs) if uu >= u1 - 0.30 * du]
+                if s0 and s1 and s2:
+                    ts = (max(s0) - min(s0), max(s1) - min(s1), max(s2) - min(s2))
+                    if max(ts) > 1e-4 and min(ts) >= 0.52 * max(ts):
+                        to_del_verts.extend(comp_v)
+                        sag_lo = min(s1) - 0.5 * (min(s0) + min(s2))
+                        sag_hi = max(s1) - 0.5 * (max(s0) + max(s2))
+                        if max(abs(sag_lo), abs(sag_hi)) <= 0.0045:
+                            # 8-vert tapered trapezoid shifted outward by 65% of arc sagitta so mortar core never pokes through
+                            sh_lo = 0.65 * sag_lo
+                            sh_hi = 0.65 * sag_hi
+                            new_arcs.append((
+                                et, er, ez,
+                                (u0, u1),
+                                ((min(s0) + sh_lo, max(s0) + sh_hi), (min(s2) + sh_lo, max(s2) + sh_hi)),
+                                (w0, w1),
+                            ))
+                        else:
+                            new_arcs.append((
+                                et, er, ez,
+                                (u0, 0.5 * (u0 + u1), u1),
+                                ((min(s0), max(s0)), (min(s1), max(s1)), (min(s2), max(s2))),
+                                (w0, w1),
+                            ))
+
+    if to_del_verts:
+        bmesh.ops.delete(bm, geom=to_del_verts, context='VERTS')
+        quads = (
+            (0, 1, 3, 2),
+            (4, 6, 7, 5),
+            (0, 4, 5, 1),
+            (2, 3, 7, 6),
+            (0, 2, 6, 4),
+            (1, 5, 7, 3),
+        )
+        for e1, e2, e3, u0, u1, v0, v1, w0, w1 in new_boxes:
+            corners = [
+                bm.verts.new(e1 * u + e2 * v + e3 * w)
+                for u in (u0, u1)
+                for v in (v0, v1)
+                for w in (w0, w1)
+            ]
+            for a, b, c, d in quads:
+                bm.faces.new((corners[a], corners[b], corners[c]))
+                bm.faces.new((corners[a], corners[c], corners[d]))
+
+        arc_quads = (
+            (0, 1, 3, 2),
+            (8, 10, 11, 9),
+            (0, 4, 5, 1), (4, 8, 9, 5),
+            (2, 3, 7, 6), (6, 7, 11, 10),
+            (0, 2, 6, 4), (4, 6, 10, 8),
+            (1, 5, 7, 3), (5, 9, 11, 7),
+        )
+        for et, er, ez, u_sts, v_sts, (w0, w1) in new_arcs:
+            pts_arc = [
+                bm.verts.new(et * u_s + er * v_s + ez * w_s)
+                for u_s, (v_lo, v_hi) in zip(u_sts, v_sts)
+                for v_s in (v_lo, v_hi)
+                for w_s in (w0, w1)
+            ]
+            q_list = quads if len(u_sts) == 2 else arc_quads
+            for a, b, c, d in q_list:
+                bm.faces.new((pts_arc[a], pts_arc[b], pts_arc[c]))
+                bm.faces.new((pts_arc[a], pts_arc[c], pts_arc[d]))
+        bm.verts.ensure_lookup_table()
+        bm.verts.index_update()
+        bm.faces.ensure_lookup_table()
+        bm.faces.index_update()
+
+
 def preclean_and_count_tris(slices, high_poly, fine_detail=False):
-    """Welds micro-bevels and dissolves coplanar faces before proportional decimation."""
+    """Losslessly dechamfers beveled masonry/shingle blocks without welding across separate shells."""
     tri_counts = {}
-    weld_dist = 0.00035 if fine_detail else 0.0020
-    dissolve_deg = 4.5 if fine_detail else 7.0
+    skip_dechamfer = VEIL_MATERIALS | BEAM_MATERIALS | FACETED_MATERIALS | {
+        "Mat_Mortar_Dark",
+        "Mat_Desert_Mortar",
+        "Mat_Soil_Rich",
+        "Mat_Kiln_Soot",
+        "Mat_Window_Ember",
+    }
     for key, (_, bm) in slices.items():
         has_src_vcol = bm.loops.layers.color.get("SrcCol") is not None
-        if high_poly and len(bm.faces) > 600 and not has_src_vcol and key not in VEIL_MATERIALS and key not in BEAM_MATERIALS and key not in FACETED_MATERIALS:
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_dist)
-            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(dissolve_deg), verts=bm.verts, edges=bm.edges)
-        bmesh.ops.triangulate(bm, faces=bm.faces)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if not has_src_vcol and key not in skip_dechamfer:
+            dechamfer_beveled_boxes(bm)
+        else:
+            bmesh.ops.triangulate(bm, faces=bm.faces)
         tri_counts[key] = len(bm.faces)
     return tri_counts
 
 
-def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds, fine_detail=False):
-    """Decimates a single-material bmesh to `target_tris` and bakes/preserves rich `Col` vertex colors."""
+def decimate_and_bake_slice(
+    key,
+    mat_ref,
+    bm,
+    target_tris,
+    layer_role,
+    z_bounds,
+    fine_detail=False,
+    allow_seam_decimate=False,
+    name_hint="",
+):
+    """
+    Decimates only heavy curved islands while pinning 100% of discrete bricks/shingles (`<= 20` tris),
+    open boundary loops (center medallions, water rims, sails, banners), and thin cloth pouches,
+    then bakes shared per-vertex linear->sRGB `Col` colors.
+    """
     cur_tris = len(bm.faces)
     if cur_tris == 0:
         bm.free()
         return None
 
-    has_src_vcol = bm.loops.layers.color.get("SrcCol") is not None
-    protect_shells = has_src_vcol or fine_detail or layer_role in ("veil", "beam") or key in FACETED_MATERIALS
+    islands = collect_bmesh_islands(bm)
+    allow_vert_indices = []
+    decimatable_tris = 0
+    dense_micro = cur_tris > target_tris * 1.35
+    extreme_micro = cur_tris > 14000 and cur_tris > target_tris * 2.8
+    for comp_v, comp_f, _ in islands:
+        nf = len(comp_f)
+        xs = [v.co.x for v in comp_v]
+        ys = [v.co.y for v in comp_v]
+        zs = [v.co.z for v in comp_v]
+        span_sorted = sorted((max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)))
+        # Never decimate structural hex bases/rings (`span > 0.72m`, `nf <= 520`) or building mortar cores (`<= 1200` tris)!
+        if (nf <= 520 and span_sorted[2] > 0.72) or (key == "Mat_Mortar_Dark" and cur_tris <= 1200):
+            continue
+        # Lock every reconstructed 12-tri brick & 20-tri curved turret/arch stone (excluding tiny grass/wheat tufts)
+        min_w = 0.011 if extreme_micro else 0.0080
+        min_l = 0.023 if extreme_micro else 0.0135
+        is_tuft = key.startswith(("Mat_Wheat_", "Mat_Grass_", "Mat_Hay_"))
+        if not is_tuft and nf <= 20 and (not dense_micro or (span_sorted[1] >= min_w and span_sorted[2] >= min_l)):
+            continue
+        # Protect thin wide double-sided sailcloth/banners (`thickness < 8mm`, width > 32mm, length > 65mm)
+        if span_sorted[0] < 0.008 and span_sorted[1] > 0.032 and span_sorted[2] > 0.065 and nf <= 700:
+            continue
+        # Always pin open boundary edges on medallions (`nf <= 450`), full terrain sheets (`span > 0.65m`), and buildings;
+        # allow seam/tip decimation on dense sculpted 3D sub-shells (`nf > 450`, `span <= 0.65m`) and grass/wheat tufts!
+        can_seam_dec = allow_seam_decimate or (nf > 450 and span_sorted[2] <= 0.65)
+        if is_tuft or (can_seam_dec and nf > 280 and span_sorted[0] >= 0.010 and layer_role not in ("veil", "beam")):
+            inner_vs = [v.index for v in comp_v]
+        else:
+            inner_vs = [v.index for v in comp_v if not any(e.is_boundary for e in v.link_edges)]
+        if len(inner_vs) >= 3:
+            allow_vert_indices.extend(inner_vs)
+            decimatable_tris += nf
 
     tmp_me = bpy.data.meshes.new(f"_tmp_{key}")
     bm.to_mesh(tmp_me)
@@ -1109,124 +1398,229 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
     tmp_obj = bpy.data.objects.new(f"_tmp_{key}", tmp_me)
     bpy.context.scene.collection.objects.link(tmp_obj)
 
-    if cur_tris > target_tris and cur_tris > 32:
-        ratio = max(0.02, min(1.0, target_tris / float(cur_tris)))
-        bpy.context.view_layer.objects.active = tmp_obj
-        mod = tmp_obj.modifiers.new(name="Dec", type='DECIMATE')
-        mod.decimate_type = 'COLLAPSE'
-        mod.ratio = ratio
-        mod.use_collapse_triangulate = True
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-
-        # Intra-material shell weld pass ONLY for discrete brick/shingle assemblies (never multi-shell clouds/beams/massif!)
-        if not protect_shells:
-            for weld_d in (0.0065, 0.013):
-                rem_tris = len(tmp_obj.data.polygons)
-                if rem_tris <= max(40, int(target_tris * 1.12)):
-                    break
-                bm_w = bmesh.new()
-                bm_w.from_mesh(tmp_obj.data)
-                bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=weld_d)
-                bmesh.ops.triangulate(bm_w, faces=bm_w.faces)
-                bm_w.to_mesh(tmp_obj.data)
-                bm_w.free()
-                rem_tris = len(tmp_obj.data.polygons)
-                if rem_tris > target_tris and rem_tris > 32:
-                    bpy.context.view_layer.objects.active = tmp_obj
-                    mod2 = tmp_obj.modifiers.new(name="Dec2", type='DECIMATE')
-                    mod2.decimate_type = 'COLLAPSE'
-                    mod2.ratio = max(0.03, min(1.0, target_tris / float(rem_tris)))
-                    mod2.use_collapse_triangulate = True
-                    bpy.ops.object.modifier_apply(modifier=mod2.name)
+    locked_tris = cur_tris - decimatable_tris
+    if cur_tris > target_tris and decimatable_tris > 18 and allow_vert_indices:
+        vg = tmp_obj.vertex_groups.new(name="DecimateAllow")
+        vg.add(allow_vert_indices, 1.0, 'REPLACE')
+        # In Blender's DECIMATE modifier, `mod.ratio` targets `cur_tris * ratio` TOTAL faces!
+        min_keep_dec = max(18, int(round(0.08 * decimatable_tris)))
+        desired_total = max(locked_tris + min_keep_dec, target_tris)
+        ratio = max(0.04, min(1.0, desired_total / float(cur_tris)))
+        if ratio < 0.97:
+            bpy.context.view_layer.objects.active = tmp_obj
+            mod = tmp_obj.modifiers.new(name="Dec", type='DECIMATE')
+            mod.decimate_type = 'COLLAPSE'
+            mod.vertex_group = vg.name
+            mod.ratio = ratio
+            mod.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier=mod.name)
 
     bm_out = bmesh.new()
     bm_out.from_mesh(tmp_obj.data)
     bmesh.ops.triangulate(bm_out, faces=bm_out.faces)
-    if layer_role not in ("veil", "beam"):
-        sharp_deg = 20.0 if key in FACETED_MATERIALS else (28.0 if key in FOLIAGE_MATERIALS else 44.0)
+
+    # Recalculate outward normals on closed watertight islands, and fix inverted `-Z` horizontal open medallions (`pad_rings`)
+    out_islands = collect_bmesh_islands(bm_out)
+    closed_faces = []
+    inverted_open_faces = []
+    split_candidate_edges = set()
+    for comp_v, comp_f, has_bnd in out_islands:
+        xs = [v.co.x for v in comp_v]
+        ys = [v.co.y for v in comp_v]
+        zs = [v.co.z for v in comp_v]
+        dx, dy, dz = max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)
+        if not has_bnd:
+            closed_faces.extend(comp_f)
+        elif dz < 0.045 and max(dx, dy) > 0.16 and min(zs) > 0.04:
+            avg_nz = sum(f.normal.z for f in comp_f) / max(1, len(comp_f))
+            if avg_nz < -0.35:
+                inverted_open_faces.extend(comp_f)
+        # Split sharp creases on large structural shells (`span >= 145mm` or `nf > 20`) & faceted gems, while
+        # keeping individual 12/20-tri bricks/shingles/rim-stones cushion-shaded with shared vertices!
+        if key in FACETED_MATERIALS or len(comp_f) > 20:
+            for cv in comp_v:
+                for e in cv.link_edges:
+                    split_candidate_edges.add(e)
+        elif max(dx, dy, dz) >= 0.145:
+            for cv in comp_v:
+                for e in cv.link_edges:
+                    split_candidate_edges.add(e)
+
+    if inverted_open_faces:
+        bmesh.ops.reverse_faces(bm_out, faces=inverted_open_faces)
+    if closed_faces and layer_role not in ("veil", "beam"):
+        bmesh.ops.recalc_face_normals(bm_out, faces=closed_faces)
+
+    # Cull unseen flat underside faces (`z <= 0.0025`, `normal.z < -0.985`) on grounded static tiles/buildings
+    if not allow_seam_decimate and layer_role in ("static", "tint") and z_bounds[0] >= -0.02:
+        bm_out.normal_update()
+        under_faces = [
+            f for f in bm_out.faces
+            if f.normal.z < -0.985 and all(v.co.z <= 0.0025 for v in f.verts)
+        ]
+        if under_faces and len(under_faces) < len(bm_out.faces):
+            bmesh.ops.delete(bm_out, geom=under_faces, context='FACES')
+            dead_vs = [v for v in bm_out.verts if not v.link_faces]
+            if dead_vs:
+                bmesh.ops.delete(bm_out, geom=dead_vs, context='VERTS')
+
+    if layer_role not in ("veil", "beam") and split_candidate_edges:
+        sharp_deg = 24.0 if key in FACETED_MATERIALS else 50.0
         sharp_edges = [
-            e for e in bm_out.edges
-            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(sharp_deg)
+            e for e in split_candidate_edges
+            if e.is_valid and len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(sharp_deg)
         ]
         if sharp_edges:
             bmesh.ops.split_edges(bm_out, edges=sharp_edges)
     for f in bm_out.faces:
         f.smooth = True
-    bmesh.ops.recalc_face_normals(bm_out, faces=bm_out.faces)
+    bm_out.normal_update()
 
     main_lin, alt_lin, rough, metal, em_lin, emi, _ = resolve_material_spec(mat_ref)
     z_min, z_max = z_bounds
     z_span = max(0.05, z_max - z_min)
     key_light_dir = Vector((0.52, -0.45, 0.72)).normalized()
+    lin_to_srgb = lambda c: max(
+        0.0,
+        min(1.0, c * 12.92 if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055),
+    )
 
     src_col_layer = bm_out.loops.layers.color.get("SrcCol")
     col_layer = bm_out.loops.layers.color.new("Col")
-    for f in bm_out.faces:
-        fnz = f.normal.z
-        ndotl = max(0.0, f.normal.dot(key_light_dir))
-        for loop in f.loops:
-            co = loop.vert.co
-            nval = 0.5 + 0.5 * noise.noise(co * 18.0 + Vector((3.7, 9.1, 5.3)))
-            nval = max(0.0, min(1.0, nval))
-            ao = 0.89 + 0.13 * max(0.0, min(1.0, (co.z - z_min) / z_span))
-            top_lift = 0.95 + 0.08 * max(0.0, fnz)
-            alpha = 1.0
 
-            if layer_role in ("veil", "beam") and src_col_layer is not None:
+    def eval_procedural_srgb_rgba(co, nrm):
+        fnz = nrm.z
+        ndotl = max(0.0, nrm.dot(key_light_dir))
+        nval = max(0.0, min(1.0, 0.5 + 0.5 * noise.noise(co * 18.0 + Vector((3.7, 9.1, 5.3)))))
+        ao = 0.89 + 0.13 * max(0.0, min(1.0, (co.z - z_min) / z_span))
+        top_lift = 0.95 + 0.08 * max(0.0, fnz)
+        alpha = 1.0
+
+        if layer_role == "veil":
+            if key == "Mat_Crystal_Outer":
+                r = main_lin[0] * (1.0 - nval * 0.40) + alt_lin[0] * (nval * 0.40)
+                g = main_lin[1] * (1.0 - nval * 0.40) + alt_lin[1] * (nval * 0.40)
+                b = main_lin[2] * (1.0 - nval * 0.40) + alt_lin[2] * (nval * 0.40)
+                shade = 0.75 + 0.55 * ndotl + 0.15 * max(0.0, fnz)
+                spec = (ndotl ** 4.0) * 0.28
+                r = min(1.0, r * shade + spec * 0.45)
+                g = min(1.0, g * shade + spec * 0.80)
+                b = min(1.0, b * shade + spec)
+                alpha = 0.56
+            elif key in LANTERN_GLASS_MATERIALS:
+                r = min(1.0, main_lin[0] * 0.72 + em_lin[0] * 0.45)
+                g = min(1.0, main_lin[1] * 0.72 + em_lin[1] * 0.40)
+                b = min(1.0, main_lin[2] * 0.72 + em_lin[2] * 0.35)
+                alpha = 0.44
+            elif key in ("Mat_Oasis_Water", "Mat_River_Water"):
+                r = (main_lin[0] * (1.0 - nval * 0.45) + alt_lin[0] * (nval * 0.45)) * top_lift
+                g = (main_lin[1] * (1.0 - nval * 0.45) + alt_lin[1] * (nval * 0.45)) * top_lift
+                b = (main_lin[2] * (1.0 - nval * 0.45) + alt_lin[2] * (nval * 0.45)) * top_lift
+                alpha = 0.76
+            elif key in ("Mat_River_Foam", "Mat_Lacy_Foam", "Mat_Shoal_SplashWater", "Mat_Shoal_WaveFoam"):
+                r = min(1.0, main_lin[0] * (1.0 - nval * 0.35) + alt_lin[0] * (nval * 0.35))
+                g = min(1.0, main_lin[1] * (1.0 - nval * 0.35) + alt_lin[1] * (nval * 0.35))
+                b = min(1.0, main_lin[2] * (1.0 - nval * 0.35) + alt_lin[2] * (nval * 0.35))
+                alpha = 0.78
+            else:
+                r, g, b, alpha = main_lin[0], main_lin[1], main_lin[2], 0.72
+        elif layer_role in ("tint", "track"):
+            lum = max(0.84, min(1.0, (0.90 + 0.10 * nval) * top_lift))
+            r, g, b = lum, lum, lum
+        elif layer_role in ("glow", "coolglow"):
+            r = min(1.0, main_lin[0] * 0.58 + em_lin[0] * 0.62)
+            g = min(1.0, main_lin[1] * 0.58 + em_lin[1] * 0.58)
+            b = min(1.0, main_lin[2] * 0.58 + em_lin[2] * 0.58)
+        elif key == "Mat_Fog_Vortex_Ocean":
+            rv = math.hypot(co.x + 0.025, co.y + 0.015)
+            u_rad = max(0.0, min(1.0, (rv - 0.05) / 0.66))
+            swirl = 0.5 + 0.5 * math.sin(5.0 * math.atan2(co.y + 0.015, co.x + 0.025) - 9.0 * math.log(rv + 0.14))
+            mix_f = max(0.0, min(1.0, u_rad * 0.82 + swirl * 0.18 * u_rad))
+            r = alt_lin[0] * (1.0 - mix_f) + main_lin[0] * mix_f
+            g = alt_lin[1] * (1.0 - mix_f) + main_lin[1] * mix_f
+            b = alt_lin[2] * (1.0 - mix_f) + main_lin[2] * mix_f
+        elif key == "Mat_Ore_Sapphire3D":
+            r = main_lin[0] * (1.0 - nval * 0.45) + alt_lin[0] * (nval * 0.45)
+            g = main_lin[1] * (1.0 - nval * 0.45) + alt_lin[1] * (nval * 0.45)
+            b = main_lin[2] * (1.0 - nval * 0.45) + alt_lin[2] * (nval * 0.45)
+            facet_shade = 0.62 + 0.68 * ndotl + 0.14 * max(0.0, fnz)
+            spec = (ndotl ** 5.0) * 0.34
+            r = min(1.0, r * facet_shade + spec * 0.45)
+            g = min(1.0, g * facet_shade + spec * 0.78)
+            b = min(1.0, b * facet_shade + spec)
+        elif key in FOLIAGE_MATERIALS:
+            mix_f = nval * 0.50
+            r = main_lin[0] * (1.0 - mix_f) + alt_lin[0] * mix_f
+            g = main_lin[1] * (1.0 - mix_f) + alt_lin[1] * mix_f
+            b = main_lin[2] * (1.0 - mix_f) + alt_lin[2] * mix_f
+            crown_u = max(0.0, min(1.0, (co.z - 0.23) / 0.42))
+            foliage_lift = (0.98 + 0.16 * crown_u) * (1.02 + 0.10 * max(0.0, fnz) + 0.14 * max(0.0, -fnz))
+            sun_rim = 0.04 * ndotl * crown_u
+            r = min(1.0, r * foliage_lift + sun_rim * 0.85)
+            g = min(1.0, g * foliage_lift + sun_rim * 1.15)
+            b = min(1.0, b * foliage_lift + sun_rim * 0.35)
+        else:
+            r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
+            g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)
+            b = main_lin[2] * (1.0 - nval * 0.65) + alt_lin[2] * (nval * 0.65)
+            if metal >= 0.5:
+                nmm_shade = (0.68 + 0.40 * ndotl + 0.08 * max(0.0, fnz)) * ao
+                spec = (ndotl ** 7.0) * (0.18 if rough < 0.22 else 0.08)
+                r = min(1.0, r * nmm_shade + spec)
+                g = min(1.0, g * nmm_shade + spec)
+                b = min(1.0, b * nmm_shade + spec)
+            else:
+                r, g, b = r * ao * top_lift, g * ao * top_lift, b * ao * top_lift
+        return (lin_to_srgb(min(1.0, r)), lin_to_srgb(min(1.0, g)), lin_to_srgb(min(1.0, b)), alpha)
+
+    if src_col_layer is None:
+        # Bake strictly per-vertex (`v.normal`) so smooth vertices share 100% identical `Col` bytes in glTF!
+        bm_out.verts.ensure_lookup_table()
+        for v in bm_out.verts:
+            rgba = eval_procedural_srgb_rgba(v.co, v.normal)
+            for loop in v.link_loops:
+                loop[col_layer] = rgba
+    else:
+        for f in bm_out.faces:
+            for loop in f.loops:
+                co = loop.vert.co
+                fnz = loop.vert.normal.z
+                top_lift = 0.95 + 0.08 * max(0.0, fnz)
                 sc = loop[src_col_layer]
                 sr = max(0.0, min(1.0, float(sc[0])))
                 sg = max(0.0, min(1.0, float(sc[1])))
                 sb = max(0.0, min(1.0, float(sc[2])))
                 sa = max(0.0, min(1.0, float(sc[3])))
-                if key == "Mat_Holy_Veil":
-                    r, g, b = sr, sg, sb
-                    alpha = 0.0 if sa <= 0.004 else min(0.86, (sa ** 0.76) * 1.55)
-                elif layer_role == "beam":
-                    # Vivid warm Tyndall Fresnel searchlight cone fading smoothly to alpha=0 at tip
-                    r = min(1.0, 0.52 + 0.48 * (sr ** 0.70))
-                    g = min(1.0, 0.36 + 0.50 * (sg ** 0.75))
-                    b = min(1.0, 0.12 + 0.34 * (sb ** 0.80))
-                    alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.72) * 2.15)
-                elif key == "Mat_Fog_Veil":
-                    # Luminous pearl-slate floating marine cloud banks with feathered edges
-                    r = min(1.0, 0.28 + 0.72 * (sr ** 0.74))
-                    g = min(1.0, 0.33 + 0.67 * (sg ** 0.74))
-                    b = min(1.0, 0.39 + 0.61 * (sb ** 0.74))
-                    alpha = 0.0 if sa <= 0.004 else min(0.88, (sa ** 0.68) * 1.48)
-                elif key == "Mat_Sea_Epoxy_Ocean":
-                    # Translucent Prussian-to-turquoise epoxy ocean surface letting coral reef & seabed shine through
-                    sheen = 0.96 + 0.12 * max(0.0, fnz)
-                    r = min(1.0, (0.010 + (sr ** 0.82) * 0.95) * sheen)
-                    g = min(1.0, (0.145 + (sg ** 0.78) * 0.82) * sheen)
-                    b = min(1.0, (0.245 + (sb ** 0.78) * 0.80) * sheen)
-                    alpha = min(0.76, max(0.36, sa * 0.86))
-                else:
-                    r, g, b = sr, sg, sb
-                    alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.75) * 1.25)
-            elif layer_role in ("tint", "track"):
-                if key == "Mat_Stone_Warm":
-                    lum = max(0.76, min(1.0, (0.80 + 0.20 * nval) * top_lift))
-                else:
-                    lum = max(0.84, min(1.0, (0.90 + 0.10 * nval) * top_lift))
-                r, g, b = lum, lum, lum
-            elif layer_role in ("glow", "coolglow"):
-                if src_col_layer is not None:
-                    sc = loop[src_col_layer]
-                    sr, sg, sb = max(0.0, float(sc[0])), max(0.0, float(sc[1])), max(0.0, float(sc[2]))
+                alpha = 1.0
+                if layer_role in ("veil", "beam"):
+                    if key == "Mat_Holy_Veil":
+                        r, g, b = sr, sg, sb
+                        alpha = 0.0 if sa <= 0.004 else min(0.86, (sa ** 0.76) * 1.55)
+                    elif layer_role == "beam":
+                        r = min(1.0, 0.52 + 0.48 * (sr ** 0.70))
+                        g = min(1.0, 0.36 + 0.50 * (sg ** 0.75))
+                        b = min(1.0, 0.12 + 0.34 * (sb ** 0.80))
+                        alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.72) * 2.15)
+                    elif key == "Mat_Fog_Veil":
+                        r = min(1.0, 0.28 + 0.72 * (sr ** 0.74))
+                        g = min(1.0, 0.33 + 0.67 * (sg ** 0.74))
+                        b = min(1.0, 0.39 + 0.61 * (sb ** 0.74))
+                        alpha = 0.0 if sa <= 0.004 else min(0.88, (sa ** 0.68) * 1.48)
+                    elif key in ("Mat_Sea_Epoxy_Ocean", "Mat_Lair_Ocean"):
+                        sheen = 0.96 + 0.12 * max(0.0, fnz)
+                        r = min(1.0, (0.010 + (sr ** 0.82) * 0.95) * sheen)
+                        g = min(1.0, (0.145 + (sg ** 0.78) * 0.82) * sheen)
+                        b = min(1.0, (0.245 + (sb ** 0.78) * 0.80) * sheen)
+                        alpha = min(0.78, max(0.38, sa * 0.86))
+                    else:
+                        r, g, b = sr, sg, sb
+                        alpha = 0.0 if sa <= 0.004 else min(0.92, (sa ** 0.75) * 1.25)
+                elif layer_role in ("glow", "coolglow"):
                     boost = 1.12 if key == "Mat_Siege_Flame_In" else 1.0
                     r = min(1.0, sr * boost)
                     g = min(1.0, sg * (1.06 if key == "Mat_Siege_Flame_In" else 0.94))
                     b = min(1.0, sb * (1.0 if key == "Mat_Siege_Flame_In" else 0.86))
-                else:
-                    r = min(1.0, main_lin[0] * 0.58 + em_lin[0] * 0.62)
-                    g = min(1.0, main_lin[1] * 0.58 + em_lin[1] * 0.58)
-                    b = min(1.0, main_lin[2] * 0.58 + em_lin[2] * 0.58)
-            elif src_col_layer is not None:
-                # Preserve authored multi-color `COLOR_0` (`Mountains_Massif` rock/snow/scree/moss or baked `Col_Water`)
-                sc = loop[src_col_layer]
-                sr, sg, sb = max(0.0, float(sc[0])), max(0.0, float(sc[1])), max(0.0, float(sc[2]))
-                if key == "Mat_Alpine_Massif":
-                    # Gentle shadow midtone lift so dark slate crags & snow tongues both read crisply in board lighting
+                elif key == "Mat_Alpine_Massif":
                     r = min(1.0, (sr ** 0.86) * top_lift)
                     g = min(1.0, (sg ** 0.86) * top_lift)
                     b = min(1.0, (sb ** 0.86) * top_lift)
@@ -1235,7 +1629,7 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     r = min(1.0, sr * sheen)
                     g = min(1.0, sg * sheen)
                     b = min(1.0, sb * sheen)
-                elif key == "Mat_Sea_Seabed":
+                elif key in ("Mat_Sea_Seabed", "Mat_Lair_Seabed"):
                     r = min(1.0, (0.014 + (sr ** 0.82) * 0.92) * top_lift)
                     g = min(1.0, (0.105 + (sg ** 0.78) * 0.84) * top_lift)
                     b = min(1.0, (0.165 + (sb ** 0.78) * 0.82) * top_lift)
@@ -1245,63 +1639,10 @@ def decimate_and_bake_slice(key, mat_ref, bm, target_tris, layer_role, z_bounds,
                     g = min(1.0, sg * sheen)
                     b = min(1.0, sb * sheen)
                 else:
-                    # Multiply authored vertex colors by material palette tint when non-white
                     r = min(1.0, sr * main_lin[0] * top_lift)
                     g = min(1.0, sg * main_lin[1] * top_lift)
                     b = min(1.0, sb * main_lin[2] * top_lift)
-            elif key == "Mat_Fog_Vortex_Ocean":
-                rv = math.hypot(co.x + 0.025, co.y + 0.015)
-                u_rad = max(0.0, min(1.0, (rv - 0.05) / 0.66))
-                swirl = 0.5 + 0.5 * math.sin(5.0 * math.atan2(co.y + 0.015, co.x + 0.025) - 9.0 * math.log(rv + 0.14))
-                mix_f = max(0.0, min(1.0, u_rad * 0.82 + swirl * 0.18 * u_rad))
-                r = alt_lin[0] * (1.0 - mix_f) + main_lin[0] * mix_f
-                g = alt_lin[1] * (1.0 - mix_f) + main_lin[1] * mix_f
-                b = alt_lin[2] * (1.0 - mix_f) + main_lin[2] * mix_f
-            elif key == "Mat_Ore_Sapphire3D":
-                # Faceted PBR royal-sapphire crystal prism: deep shadow facets + crisp sunlit gem edge glints
-                r = main_lin[0] * (1.0 - nval * 0.45) + alt_lin[0] * (nval * 0.45)
-                g = main_lin[1] * (1.0 - nval * 0.45) + alt_lin[1] * (nval * 0.45)
-                b = main_lin[2] * (1.0 - nval * 0.45) + alt_lin[2] * (nval * 0.45)
-                facet_shade = 0.62 + 0.68 * ndotl + 0.14 * max(0.0, fnz)
-                spec = (ndotl ** 5.0) * 0.34
-                r = min(1.0, r * facet_shade + spec * 0.45)
-                g = min(1.0, g * facet_shade + spec * 0.78)
-                b = min(1.0, b * facet_shade + spec)
-            elif key in FOLIAGE_MATERIALS:
-                # Sunlit miniature woodland canopy: crown-height tip highlight + subsurface wrap lift
-                mix_f = nval * 0.50
-                r = main_lin[0] * (1.0 - mix_f) + alt_lin[0] * mix_f
-                g = main_lin[1] * (1.0 - mix_f) + alt_lin[1] * mix_f
-                b = main_lin[2] * (1.0 - mix_f) + alt_lin[2] * mix_f
-                crown_u = max(0.0, min(1.0, (co.z - 0.23) / 0.42))
-                foliage_lift = (0.98 + 0.16 * crown_u) * (1.02 + 0.10 * max(0.0, fnz) + 0.14 * max(0.0, -fnz))
-                sun_rim = 0.04 * ndotl * crown_u
-                r = min(1.0, r * foliage_lift + sun_rim * 0.85)
-                g = min(1.0, g * foliage_lift + sun_rim * 1.15)
-                b = min(1.0, b * foliage_lift + sun_rim * 0.35)
-            else:
-                r = main_lin[0] * (1.0 - nval * 0.65) + alt_lin[0] * (nval * 0.65)
-                g = main_lin[1] * (1.0 - nval * 0.65) + alt_lin[1] * (nval * 0.65)
-                b = main_lin[2] * (1.0 - nval * 0.65) + alt_lin[2] * (nval * 0.65)
-                if metal >= 0.5:
-                    # Directional NMM shading: preserves cool steel/mithril shadow midtones + crisp bevel glints without white washout
-                    nmm_shade = (0.68 + 0.40 * ndotl + 0.08 * max(0.0, fnz)) * ao
-                    spec = (ndotl ** 7.0) * (0.18 if rough < 0.22 else 0.08)
-                    r = min(1.0, r * nmm_shade + spec)
-                    g = min(1.0, g * nmm_shade + spec)
-                    b = min(1.0, b * nmm_shade + spec)
-                else:
-                    r, g, b = r * ao * top_lift, g * ao * top_lift, b * ao * top_lift
-                r, g, b = min(1.0, r), min(1.0, g), min(1.0, b)
-
-            # `bmesh.loops.layers.color` is BYTE_COLOR (sRGB storage); Blender's glTF exporter
-            # converts BYTE_COLOR from sRGB -> Scene Linear when writing glTF `COLOR_0`.
-            # Encode linear `(r, g, b)` to sRGB once here so exported `COLOR_0` has exact 1x linear albedo.
-            lin_to_srgb = lambda c: max(
-                0.0,
-                min(1.0, c * 12.92 if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055),
-            )
-            loop[col_layer] = (lin_to_srgb(r), lin_to_srgb(g), lin_to_srgb(b), alpha)
+                loop[col_layer] = (lin_to_srgb(r), lin_to_srgb(g), lin_to_srgb(b), alpha)
 
     if src_col_layer is not None:
         bm_out.loops.layers.color.remove(src_col_layer)
@@ -1766,7 +2107,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         else:
             main_slices = extract_bmesh_slices_from_objects(
                 all_meshes,
-                flatten_center=(name in RESOURCE_CENTER_CLEAR_TILES),
+                flatten_center=(from_kit and name in RESOURCE_CENTER_CLEAR_TILES),
             )
             if explicit_rotor_meshes:
                 rotor_slices = extract_bmesh_slices_from_objects(explicit_rotor_meshes, flatten_center=False)
@@ -1839,53 +2180,83 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
         oar_counts = preclean_and_count_tris(oar_slices, high_poly, fine_detail=True)
         sea_buoy_counts = preclean_and_count_tris(sea_buoy_slices, high_poly, fine_detail=True)
 
-        # Reserve modest triangle budgets for animated sub-parts so main body hits target cleanly
-        rotor_cap = 1050 if name == "Tile_Fog" else 560
-        flag_cap = 520 if name == "Piece_BarbarianShip" else (460 if name == "Prop_KnightBanner" else 260)
+        # Reserve generous triangle budgets for animated sub-parts (windmill sails, banners, crowns)
+        rotor_cap = 1400 if name == "Tile_Fog" else (1150 if name == "Tile_Fields" else 720)
+        flag_cap = 750 if name in ("Piece_BarbarianShip", "Prop_KnightBanner") else 480
         sub_budget = 0
         if flag_counts:
             sub_budget += min(flag_cap, sum(flag_counts.values()))
         if fore_flag_counts:
-            sub_budget += min(180, sum(fore_flag_counts.values()))
+            sub_budget += min(240, sum(fore_flag_counts.values()))
         if crown_counts:
-            sub_budget += min(480, sum(crown_counts.values()))
+            sub_budget += min(680, sum(crown_counts.values()))
         if rotor_counts:
             sub_budget += min(rotor_cap, sum(rotor_counts.values()))
         if beacon_counts:
-            sub_budget += min(240, sum(beacon_counts.values()))
+            sub_budget += min(280, sum(beacon_counts.values()))
         if beam_counts:
-            sub_budget += min(380, sum(beam_counts.values()))
+            sub_budget += min(420, sum(beam_counts.values()))
         if skiff_counts:
-            sub_budget += min(360, sum(skiff_counts.values()))
+            sub_budget += min(460, sum(skiff_counts.values()))
         if sheep_counts:
-            sub_budget += min(380, sum(sheep_counts.values()))
+            sub_budget += min(480, sum(sheep_counts.values()))
         if cart_counts:
-            sub_budget += min(340, sum(cart_counts.values()))
+            sub_budget += min(480, sum(cart_counts.values()))
         if fish_gold_counts:
-            sub_budget += min(420, sum(fish_gold_counts.values()))
+            sub_budget += min(520, sum(fish_gold_counts.values()))
         if fish_silver_counts:
-            sub_budget += min(420, sum(fish_silver_counts.values()))
+            sub_budget += min(520, sum(fish_silver_counts.values()))
         if oar_counts:
-            sub_budget += min(180, sum(oar_counts.values()))
+            sub_budget += min(220, sum(oar_counts.values()))
         if sea_buoy_counts:
-            sub_budget += min(380, sum(sea_buoy_counts.values()))
+            sub_budget += min(480, sum(sea_buoy_counts.values()))
 
-        main_budget = max(600, target_tris - sub_budget)
+        main_budget = max(1200, target_tris - sub_budget)
 
         def bake_group(slices_dict, counts_dict, group_budget, z_b=z_bounds, fd=is_fine):
             by_layer = {"static": [], "tint": [], "glow": [], "coolglow": [], "track": [], "veil": [], "beam": []}
             weights = {k: (cnt ** 0.88) for k, cnt in counts_dict.items() if cnt > 0}
             w_sum = sum(weights.values()) or 1.0
             total_cur = sum(counts_dict.values())
-            for k, (mat_ref, bm) in slices_dict.items():
+            ordered_items = sorted(
+                slices_dict.items(),
+                key=lambda kv: (1 if kv[0] in SURF_TOP_VEIL_MATERIALS else 0, kv[0]),
+            )
+            for k, (mat_ref, bm) in ordered_items:
                 cnt = counts_dict.get(k, 0)
                 if cnt == 0:
                     bm.free()
                     continue
                 role = layer_for_material(name, k)
-                min_floor = 48 if role in ("veil", "beam") else (36 if role in ("glow", "coolglow", "track") else 28)
+                min_floor = 96 if role in ("veil", "beam") else (48 if role in ("glow", "coolglow", "track") else 36)
                 slot_target = cnt if total_cur <= group_budget else max(min_floor, int(round(group_budget * (weights[k] / w_sum))))
-                baked_bm = decimate_and_bake_slice(k, mat_ref, bm, slot_target, role, z_b, fine_detail=fd)
+                allow_seams = name in (
+                    "Prop_DiceSet",
+                    "Prop_NumberTokens",
+                    "Prop_TabletopRitual",
+                    "Prop_ResourceBundles",
+                    "Prop_BoardFrame",
+                )
+                if name == "Prop_NumberTokens":
+                    # Cull completely unseen underside cavity (`z <= 0.014`, `normal.z < -0.45`) pressed flat onto hex tiles
+                    bm.normal_update()
+                    bot_fs = [f for f in bm.faces if f.normal.z < -0.45 and all(v.co.z <= 0.014 for v in f.verts)]
+                    if bot_fs and len(bot_fs) < len(bm.faces):
+                        bmesh.ops.delete(bm, geom=bot_fs, context='FACES')
+                        d_vs = [v for v in bm.verts if not v.link_faces]
+                        if d_vs:
+                            bmesh.ops.delete(bm, geom=d_vs, context='VERTS')
+                baked_bm = decimate_and_bake_slice(
+                    k,
+                    mat_ref,
+                    bm,
+                    slot_target,
+                    role,
+                    z_b,
+                    fine_detail=fd,
+                    allow_seam_decimate=allow_seams,
+                    name_hint=name,
+                )
                 if baked_bm is not None:
                     by_layer[role].append(baked_bm)
             return by_layer
@@ -1894,18 +2265,18 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
             "static": [], "tint": [], "glow": [], "coolglow": [], "track": [], "veil": [], "beam": []
         }
         flag_baked = bake_group(flag_slices, flag_counts, flag_cap, fd=True) if flag_counts else None
-        fore_flag_baked = bake_group(fore_flag_slices, fore_flag_counts, 180, fd=True) if fore_flag_counts else None
-        crown_baked = bake_group(crown_slices, crown_counts, 480, fd=True) if crown_counts else None
-        rotor_baked = bake_group(rotor_slices, rotor_counts, rotor_cap) if rotor_counts else None
-        beacon_baked = bake_group(beacon_slices, beacon_counts, 240) if beacon_counts else None
-        beam_baked = bake_group(beam_slices, beam_counts, 380) if beam_counts else None
-        skiff_baked = bake_group(skiff_slices, skiff_counts, 360) if skiff_counts else None
-        sheep_baked = bake_group(sheep_slices, sheep_counts, 380, z_b=(0.0, 0.14), fd=True) if sheep_counts else None
-        cart_baked = bake_group(cart_slices, cart_counts, 340) if cart_counts else None
-        fish_gold_baked = bake_group(fish_gold_slices, fish_gold_counts, 420, z_b=(-0.05, 0.05), fd=True) if fish_gold_counts else None
-        fish_silver_baked = bake_group(fish_silver_slices, fish_silver_counts, 420, z_b=(-0.05, 0.05), fd=True) if fish_silver_counts else None
-        oar_baked = bake_group(oar_slices, oar_counts, 180, z_b=(-0.02, 0.02), fd=True) if oar_counts else None
-        sea_buoy_baked = bake_group(sea_buoy_slices, sea_buoy_counts, 380, fd=True) if sea_buoy_counts else None
+        fore_flag_baked = bake_group(fore_flag_slices, fore_flag_counts, 240, fd=True) if fore_flag_counts else None
+        crown_baked = bake_group(crown_slices, crown_counts, 680, fd=True) if crown_counts else None
+        rotor_baked = bake_group(rotor_slices, rotor_counts, rotor_cap, fd=(name == "Tile_Fields")) if rotor_counts else None
+        beacon_baked = bake_group(beacon_slices, beacon_counts, 280) if beacon_counts else None
+        beam_baked = bake_group(beam_slices, beam_counts, 420) if beam_counts else None
+        skiff_baked = bake_group(skiff_slices, skiff_counts, 460) if skiff_counts else None
+        sheep_baked = bake_group(sheep_slices, sheep_counts, 480, z_b=(0.0, 0.14), fd=True) if sheep_counts else None
+        cart_baked = bake_group(cart_slices, cart_counts, 480) if cart_counts else None
+        fish_gold_baked = bake_group(fish_gold_slices, fish_gold_counts, 520, z_b=(-0.05, 0.05), fd=True) if fish_gold_counts else None
+        fish_silver_baked = bake_group(fish_silver_slices, fish_silver_counts, 520, z_b=(-0.05, 0.05), fd=True) if fish_silver_counts else None
+        oar_baked = bake_group(oar_slices, oar_counts, 220, z_b=(-0.02, 0.02), fd=True) if oar_counts else None
+        sea_buoy_baked = bake_group(sea_buoy_slices, sea_buoy_counts, 480, fd=True) if sea_buoy_counts else None
 
         multi_baked = []
         if multi_children:
@@ -2131,7 +2502,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
 
         if cart_baked and cart_mid_bl is not None and cart_tan_bl is not None:
             slide_axis_three = [round(cart_tan_bl.x, 5), round(cart_tan_bl.z, 5), round(-cart_tan_bl.y, 5)]
-            for role in ("static", "coolglow"):
+            for role in ("static", "coolglow", "veil"):
                 if cart_baked[role]:
                     _, t = build_layer_mesh_object(
                         f"{name}__cart_{role}",
@@ -2179,7 +2550,7 @@ def process_pack(pack_name, assets, kit_glb_path, out_glb_path):
                 round(sea_buoy_pivot_bl.z, 5),
                 round(-sea_buoy_pivot_bl.y, 5),
             ]
-            for role in ("static", "glow", "coolglow"):
+            for role in ("static", "glow", "coolglow", "veil"):
                 if sea_buoy_baked[role]:
                     b_obj, t = build_layer_mesh_object(
                         f"{name}__buoy_{role}",
